@@ -64,9 +64,10 @@ function App() {
     () => new URLSearchParams(window.location.search).get('trip') || new URLSearchParams(window.location.search).get('share')
   );
   const [sharedRouteData, setSharedRouteData] = useState<Route | null>(null);
-  const [isMobileCollapsed, setIsMobileCollapsed] = useState(false);
+  const [isMobileCollapsed, setIsMobileCollapsed] = useState(true);
   const [isMobileFocused, setIsMobileFocused] = useState(false);
   const [isLeftModalOpen, setIsLeftModalOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true
@@ -75,7 +76,6 @@ function App() {
   const expandedMenuButtonRef = useRef<HTMLButtonElement>(null);
   const accountMenuContainerRef = useRef<HTMLDivElement>(null);
   const [touchStartY, setTouchStartY] = useState<number | null>(null);
-  const [plannerHeight, setPlannerHeight] = useState(62);
   const openLeftModal = useCallback(() => {
     setIsLeftModalOpen(true);
     window.setTimeout(() => expandedMenuButtonRef.current?.focus(), 50);
@@ -128,6 +128,17 @@ function App() {
   }, [isAccountMenuOpen]);
 
   useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMobileMenuOpen]);
+
+  useEffect(() => {
     if (isAuthenticated) {
       checkinApi.getMyCheckins()
         .then((res) => setUserCheckins(res.data))
@@ -152,9 +163,6 @@ function App() {
       setTouchStartY(null);
     } else if (diffY < -30 && isMobileCollapsed) {
       setIsMobileCollapsed(false);
-      setTouchStartY(null);
-    } else if (diffY < -30 && !isMobileCollapsed) {
-      setPlannerHeight((height) => Math.min(88, height + 12));
       setTouchStartY(null);
     }
   };
@@ -320,7 +328,7 @@ function App() {
 
         {/* Floating Check-in Trail Toggle Button */}
         {isAuthenticated && userCheckins.length > 0 && (
-          <div className="absolute top-4 right-14 z-[1000]">
+          <div className="absolute top-[74px] right-14 md:top-4 md:right-14 z-[1000]">
             <button
               onClick={() => setShowCheckinTrail(!showCheckinTrail)}
               title={showCheckinTrail ? 'Hide Check-in Trail' : 'Show Check-in Trail'}
@@ -336,19 +344,54 @@ function App() {
           </div>
         )}
 
-        {/* Floating Mobile Open Planner Button (Shown when drawer is collapsed) */}
-        {isMobileCollapsed && !sharedTripToken && (
-          <div className="md:hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[2500] pointer-events-auto">
+        {/* Mobile Floating Google Maps Top Search & Menu Bar */}
+        {!sharedTripToken && !isMobileFocused && (
+          <div className="md:hidden fixed top-3 left-3 right-3 z-[1000] h-12 rounded-full bg-white/95 dark:bg-[#1e2532]/95 shadow-[0_4px_20px_rgba(0,0,0,0.16)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.45)] border border-slate-200/80 dark:border-white/10 backdrop-blur-md flex items-center px-1.5 gap-1 pointer-events-auto">
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsMobileCollapsed(false);
-              }}
-              className="flex items-center gap-2 px-5 py-3 rounded-full bg-evergreen dark:bg-grapefruit text-white text-xs font-extrabold shadow-2xl border border-white/20 hover:scale-105 active:scale-95 transition-all"
+              type="button"
+              onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="mobile-navigation-drawer"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-evergreen dark:text-porcelain hover:bg-slate-100 dark:hover:bg-white/10 active:scale-95 transition-all shrink-0"
             >
-              <Compass className="w-4 h-4" />
-              <span>Open Route Planner</span>
-              <ChevronUp className="w-4 h-4" />
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsMobileCollapsed((collapsed) => !collapsed)}
+              className="flex-1 min-w-0 h-9 px-2 flex items-center gap-2 text-left rounded-full hover:bg-slate-100/70 dark:hover:bg-white/5 transition-colors"
+            >
+              <Compass className="w-4 h-4 text-evergreen dark:text-grapefruit shrink-0" />
+              <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-100 truncate">
+                {currentRoute
+                  ? `${currentRoute.duration >= 60 ? `${Math.floor(currentRoute.duration / 60)}h ${Math.round(currentRoute.duration % 60)}m` : `${Math.round(currentRoute.duration)} min`} · ${currentRoute.distance.toFixed(1)} km`
+                  : waypoints.length > 0
+                  ? `${waypoints.length} ${waypoints.length === 1 ? 'stop' : 'stops'} planned`
+                  : 'Plan a trip · AnantYatra'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+              className="w-9 h-9 rounded-full flex items-center justify-center text-evergreen dark:text-porcelain hover:bg-slate-100 dark:hover:bg-white/10 active:scale-95 transition-all shrink-0"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Account and settings"
+              className="relative w-9 h-9 rounded-full flex items-center justify-center text-evergreen dark:text-porcelain hover:bg-slate-100 dark:hover:bg-white/10 active:scale-95 transition-all shrink-0"
+            >
+              <UserCircle className="w-5 h-5" />
+              {isAuthenticated && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#1e2532]" />
+              )}
             </button>
           </div>
         )}
@@ -394,72 +437,86 @@ function App() {
           aria-label={isDesktop ? 'Route planner panel' : undefined}
           aria-hidden={isDesktop ? !isLeftModalOpen : undefined}
           inert={isDesktop && !isLeftModalOpen ? true : undefined}
-          style={{ '--planner-height': `${plannerHeight}dvh` } as React.CSSProperties}
-          className={`fixed z-[1000] bottom-0 left-0 w-full h-[var(--planner-height)] md:w-[420px] md:max-w-[92vw] md:top-0 md:bottom-0 md:left-0 md:h-full md:max-h-screen md:min-h-0 md:pb-0 flex flex-col md:rounded-none rounded-t-[24px] shadow-[0_-8px_32px_rgba(0,0,0,0.18)] md:shadow-[8px_0_32px_rgba(0,0,0,0.22)] dark:md:shadow-[8px_0_36px_rgba(0,0,0,0.45)] bg-white dark:bg-[#1e2532] border-t md:border-t-0 md:border-r border-slate-200/80 dark:border-white/10 transition-all duration-300 ease-out pointer-events-auto overflow-hidden ${
+          className={`fixed z-[1000] bottom-0 left-0 w-full md:w-[420px] md:max-w-[92vw] md:top-0 md:bottom-0 md:left-0 md:h-full md:max-h-screen md:min-h-0 md:pb-0 flex flex-col md:rounded-none rounded-t-[24px] shadow-[0_-8px_32px_rgba(0,0,0,0.18)] md:shadow-[8px_0_32px_rgba(0,0,0,0.22)] dark:md:shadow-[8px_0_36px_rgba(0,0,0,0.45)] bg-white dark:bg-[#1e2532] border-t md:border-t-0 md:border-r border-slate-200/80 dark:border-white/10 transition-all duration-300 ease-out pointer-events-auto overflow-hidden ${
             isLeftModalOpen ? 'md:translate-x-0' : 'md:-translate-x-full md:pointer-events-none'
           } ${
             isMobileFocused
-              ? 'max-md:inset-0 max-md:h-full max-md:max-h-full max-md:rounded-none max-md:z-[3000]'
+              ? 'max-md:inset-0 max-md:h-[100dvh] max-md:max-h-[100dvh] max-md:rounded-none max-md:z-[3000]'
               : isMobileCollapsed
-              ? 'h-[auto] min-h-[64px] pb-[max(0.5rem,env(safe-area-inset-bottom))]'
-              : 'max-h-[85vh] md:max-h-screen'
+              ? 'max-md:h-auto max-md:max-h-[96px] max-md:pb-[max(0.5rem,env(safe-area-inset-bottom))]'
+              : 'max-md:h-[74dvh] max-md:max-h-[82dvh]'
           }`}
         >
 
-        {/* Mobile Handle + Collapsed/Expanded Info + Touch Swipe Handle */}
-        <div
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onClick={(e) => {
-            e.stopPropagation();
-            setIsMobileCollapsed(!isMobileCollapsed);
-          }}
-          role="button"
-          tabIndex={0}
-          aria-label={isMobileCollapsed ? 'Expand route planner' : 'Collapse route planner'}
-          aria-expanded={!isMobileCollapsed}
-          onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setIsMobileCollapsed((collapsed) => !collapsed); } }}
-          className="md:hidden flex flex-col items-center pt-2.5 pb-1.5 shrink-0 cursor-pointer select-none border-b border-slate-100 dark:border-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
-        >
-          <div className="w-12 h-1.5 bg-slate-300 dark:bg-slate-600 rounded-full mb-1" />
-          
-          {isMobileCollapsed ? (
-            <div className="flex items-center justify-between w-full px-4 py-0.5">
-              <div className="flex items-center gap-2 min-w-0">
-                <Compass className="w-4 h-4 text-evergreen dark:text-grapefruit shrink-0" />
-                <span className="text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate">
-                  {currentRoute
-                    ? `${currentRoute.duration >= 60 ? `${Math.floor(currentRoute.duration / 60)}h ${Math.round(currentRoute.duration % 60)}m` : `${Math.round(currentRoute.duration)} min`}  ·  ${currentRoute.distance.toFixed(1)} km`
-                    : 'AnantYatra — Route Planner'}
+        {/* Mobile Bottom Sheet Handle & Controls */}
+        {!isMobileFocused && (
+          <div
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (isMobileCollapsed) {
+                setIsMobileCollapsed(false);
+              }
+            }}
+            className={`md:hidden flex flex-col items-center pt-2.5 pb-2 shrink-0 select-none border-b border-slate-100 dark:border-slate-800/60 transition-colors ${
+              isMobileCollapsed ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40' : ''
+            }`}
+          >
+            <div
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsMobileCollapsed((collapsed) => !collapsed);
+              }}
+              className="w-10 h-1 bg-slate-300 dark:bg-slate-600 rounded-full mb-2 cursor-pointer"
+            />
+
+            {isMobileCollapsed ? (
+              <div className="flex items-center justify-between w-full px-4">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Compass className="w-4 h-4 text-evergreen dark:text-grapefruit shrink-0" />
+                  <span className="text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                    {currentRoute
+                      ? `${currentRoute.duration >= 60 ? `${Math.floor(currentRoute.duration / 60)}h ${Math.round(currentRoute.duration % 60)}m` : `${Math.round(currentRoute.duration)} min`} · ${currentRoute.distance.toFixed(1)} km`
+                      : waypoints.length > 0
+                      ? `${waypoints.length} ${waypoints.length === 1 ? 'stop' : 'stops'} planned`
+                      : 'Route Planner'}
+                  </span>
+                </div>
+                <span className="text-[11px] font-bold text-evergreen dark:text-grapefruit bg-evergreen/10 dark:bg-grapefruit/10 px-3 py-1 rounded-full flex items-center gap-1 shrink-0">
+                  <ChevronUp className="w-3.5 h-3.5" />
+                  Open
                 </span>
               </div>
-              <span className="text-[11px] font-bold text-evergreen dark:text-grapefruit bg-evergreen/10 dark:bg-grapefruit/10 px-2.5 py-1 rounded-full flex items-center gap-1 shrink-0">
-                <ChevronUp className="w-3.5 h-3.5" />
-                Planner
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between w-full px-4 py-0.5 text-slate-500 dark:text-slate-400">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Swipe down to view map</span>
-              <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-full flex items-center gap-1">
-                <ChevronDown className="w-3.5 h-3.5 text-evergreen dark:text-grapefruit" />
-                View Map
-              </span>
-            </div>
-          )}
-          {!isMobileCollapsed && (
-            <label className="mt-1 flex w-full items-center gap-2 px-4 text-[10px] font-semibold text-slate-400" onClick={(event) => event.stopPropagation()}>
-              <span className="sr-only">Planner panel height</span>
-              <span>Map</span>
-              <input aria-label="Adjust planner panel height" type="range" min="45" max="82" step="1" value={plannerHeight} onChange={(event) => setPlannerHeight(Number(event.target.value))} className="h-5 min-w-0 flex-1 accent-[#042A2B] dark:accent-[#FF6B6B]" />
-              <span>Planner</span>
-            </label>
-          )}
-        </div>
+            ) : (
+              <div className="flex items-center justify-between w-full px-4">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Compass className="w-4 h-4 text-evergreen dark:text-grapefruit shrink-0" />
+                  <span className="text-[14px] font-extrabold text-slate-800 dark:text-porcelain truncate">
+                    Route Planner
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsMobileCollapsed(true);
+                  }}
+                  aria-label="Close route planner"
+                  className="h-8 px-3 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors shrink-0"
+                >
+                  <ChevronDown className="w-3.5 h-3.5 text-evergreen dark:text-grapefruit" />
+                  <span>Map</span>
+                  <X className="w-3.5 h-3.5 text-slate-400" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
-        {/* Inner scroll container — all the actual content lives here */}
-        <div className={`${isMobileCollapsed ? 'hidden md:flex' : 'flex'} flex-col flex-1 min-h-0 px-4 pb-4 pt-3 md:px-4 md:pb-5 md:pt-4 gap-2.5 overflow-y-auto md:overflow-hidden custom-scrollbar`}>
+        {/* Inner container — single scroll region inside WaypointList */}
+        <div className={`${isMobileCollapsed ? 'hidden md:flex' : 'flex'} flex-col flex-1 min-h-0 px-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 md:px-4 md:pb-5 md:pt-4 gap-2 overflow-hidden`}>
 
         {/* Mobile Full Screen Top Bar (Google Maps style when focused) */}
         {isMobileFocused && (
@@ -481,9 +538,9 @@ function App() {
           </div>
         )}
 
-        {/* App Header */}
+        {/* Desktop App Header (Mobile uses top Google Maps bar + left drawer) */}
         {!isMobileFocused && (
-        <div className="flex items-center justify-between shrink-0 mb-2">
+        <div className="hidden md:flex items-center justify-between shrink-0 mb-2">
           <div className="flex items-center gap-2.5 shrink-0">
             {/* Desktop Hamburger Collapse Button */}
             <Button
@@ -685,6 +742,108 @@ function App() {
         />
       )}
 
+      {/* ── Mobile Left-Side Navigation Modal Drawer (Google Maps style) ── */}
+      <div
+        aria-hidden={!isMobileMenuOpen}
+        className={`md:hidden fixed inset-0 bg-slate-900/55 backdrop-blur-sm z-[4000] transition-opacity duration-300 ${isMobileMenuOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+        onClick={() => setIsMobileMenuOpen(false)}
+      />
+      <div
+        id="mobile-navigation-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Mobile navigation menu"
+        aria-hidden={!isMobileMenuOpen}
+        inert={!isMobileMenuOpen || isDesktop ? true : undefined}
+        className={`md:hidden fixed top-0 bottom-0 left-0 w-[280px] max-w-[82vw] bg-white dark:bg-[#1e2532] shadow-[0_0_40px_rgba(0,0,0,0.3)] z-[4001] transition-transform duration-300 ease-out flex flex-col ${
+          isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="flex items-center justify-between px-4 py-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
+          <div className="flex items-center gap-2.5">
+            <Compass className="w-5 h-5 text-evergreen dark:text-grapefruit shrink-0" />
+            <div className="flex flex-col">
+              <span className="font-extrabold text-evergreen dark:text-porcelain text-[15px] leading-none">AnantYatra</span>
+              <span className="text-[10px] text-slate-400 mt-0.5">Infinite Journeys</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(false)}
+            aria-label="Close navigation menu"
+            className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-full transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-3.5 space-y-1.5">
+          {isAuthenticated ? (
+            <>
+              <div className="bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-2xl mb-3 border border-slate-100 dark:border-slate-700/50 flex items-center gap-3">
+                <UserCircle className="w-8 h-8 text-evergreen dark:text-grapefruit shrink-0" />
+                <div className="flex flex-col min-w-0">
+                  <span className="text-[14px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                    {user?.name || user?.email?.split('@')[0] || 'User'}
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{user?.email}</span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => { setIsMobileMenuOpen(false); setShowCheckinModal(true); }}
+                className="w-full flex items-center gap-3 px-3.5 py-3 text-[14px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 rounded-xl transition-colors"
+              >
+                <Navigation className="w-4 h-4 text-evergreen dark:text-grapefruit" />
+                Check In
+              </button>
+
+              {user?.role === 'ADMIN' && (
+                <button
+                  type="button"
+                  onClick={() => { setIsMobileMenuOpen(false); setShowAdminModal(true); }}
+                  className="w-full flex items-center gap-3 px-3.5 py-3 text-[14px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 rounded-xl transition-colors"
+                >
+                  <Shield className="w-4 h-4 text-evergreen dark:text-grapefruit" />
+                  Admin Dashboard
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => { setIsMobileMenuOpen(false); setShowSettingsModal(true); }}
+                className="w-full flex items-center gap-3 px-3.5 py-3 text-[14px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 rounded-xl transition-colors"
+              >
+                <Settings className="w-4 h-4 text-evergreen dark:text-grapefruit" />
+                Settings
+              </button>
+
+              <hr className="border-slate-100 dark:border-slate-800 my-2.5" />
+
+              <button
+                type="button"
+                onClick={() => { setIsMobileMenuOpen(false); logout(); }}
+                className="w-full flex items-center gap-3 px-3.5 py-3 text-[14px] font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+                Logout
+              </button>
+            </>
+          ) : (
+            <div className="flex flex-col items-center justify-center pt-6 pb-4 px-2 text-center">
+              <UserCircle className="w-12 h-12 text-slate-300 dark:text-slate-600 mb-3" />
+              <p className="text-[13px] text-slate-500 dark:text-slate-400 mb-5">Sign in to save trips and access settings.</p>
+              <Button
+                onClick={() => { setIsMobileMenuOpen(false); setShowAuthModal(true); }}
+                className="w-full bg-evergreen hover:bg-evergreen/90 dark:bg-grapefruit dark:hover:bg-grapefruit/90 text-white rounded-xl h-11 font-bold shadow-md"
+              >
+                Sign In / Create Account
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

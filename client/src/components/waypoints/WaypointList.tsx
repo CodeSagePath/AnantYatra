@@ -461,14 +461,14 @@ export const WaypointList: React.FC<WaypointListProps> = ({
 
       {/* ── Tab Bar ───────────────────────────────────────── */}
       {!isMobileFocused && (
-        <div className="flex bg-slate-100/70 dark:bg-slate-800/60 p-1.5 rounded-2xl mb-2.5 border border-slate-200/50 dark:border-white/5 shrink-0" role="tablist" aria-label="Trip sections">
+        <div className="flex bg-slate-100/70 dark:bg-slate-800/60 p-1 md:p-1.5 rounded-2xl mb-2 md:mb-2.5 border border-slate-200/50 dark:border-white/5 shrink-0" role="tablist" aria-label="Trip sections">
           {([['planner', Navigation, 'Route Planner'], ['saved', Bookmark, `Saved (${savedRoutes.length})`]] as const).map(([tab, Icon, label]) => (
             <button
               key={tab}
               role="tab"
               aria-selected={activeTab === tab}
               onClick={() => setActiveTab(tab)}
-              className={`flex-1 py-2.5 rounded-xl text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-all ${
+              className={`flex-1 py-2 md:py-2.5 rounded-xl text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-all ${
                 activeTab === tab
                   ? 'bg-evergreen dark:bg-grapefruit text-white shadow-md'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
@@ -500,10 +500,10 @@ export const WaypointList: React.FC<WaypointListProps> = ({
 
           {/* Top Controls: Travel Mode & View Mode */}
           {!isMobileFocused && (
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-2.5 shrink-0">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-3 mb-2 md:mb-2.5 shrink-0">
               
               {/* Travel Mode Bar */}
-              <div className="flex items-center gap-1 flex-1 min-w-0 overflow-x-auto custom-scrollbar bg-slate-100/80 dark:bg-slate-800/60 p-1.5 rounded-2xl" role="group" aria-label="Choose travel mode">
+              <div className="flex items-center gap-1 flex-1 min-w-0 overflow-x-auto no-scrollbar md:custom-scrollbar bg-slate-100/80 dark:bg-slate-800/60 p-1 md:p-1.5 rounded-2xl" role="group" aria-label="Choose travel mode">
                 {travelModes.map(mode => {
                   const selected = costing === mode.id;
                   const Icon = mode.icon;
@@ -514,7 +514,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                       aria-pressed={selected}
                       aria-label={`${mode.label}${selected ? ', selected' : ''}`}
                       onClick={() => setCosting?.(mode.id)}
-                      className={`shrink-0 min-w-[56px] py-2 px-1.5 rounded-xl text-[11px] font-medium flex flex-col items-center gap-1 transition-all duration-200 whitespace-nowrap ${
+                      className={`shrink-0 min-w-[54px] py-1.5 md:py-2 px-1.5 rounded-xl text-[11px] font-medium flex flex-col items-center gap-1 transition-all duration-200 whitespace-nowrap ${
                         selected
                           ? 'bg-white dark:bg-slate-900 text-evergreen dark:text-grapefruit shadow font-bold'
                           : 'text-slate-500 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700/40'
@@ -528,7 +528,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
               </div>
 
               {/* View Toggle */}
-              <div className="flex items-center gap-1 bg-slate-100/80 dark:bg-slate-800/60 p-1.5 rounded-2xl shrink-0 self-stretch md:self-auto">
+              <div className="flex items-center gap-1 bg-slate-100/80 dark:bg-slate-800/60 p-1 md:p-1.5 rounded-2xl shrink-0 self-stretch md:self-auto">
                 <button 
                   onClick={() => setViewMode('list')} 
                   className={`flex-1 md:flex-none px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all ${
@@ -554,7 +554,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
           )}
 
           {/* Waypoint list — scrollable */}
-          <div className="flex-1 min-h-[180px] overflow-y-auto overflow-x-hidden pb-2 -mr-1 pr-1 custom-scrollbar" aria-label="Trip waypoints">
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-2 -mr-1 pr-1 custom-scrollbar" aria-label="Trip waypoints">
             {validCount === 0 && (
               <div className="mb-3 rounded-2xl border border-dashed border-evergreen/30 bg-evergreen/[0.04] p-3 text-xs text-slate-600 dark:border-grapefruit/30 dark:text-slate-300" role="note">
                 <p className="font-bold text-evergreen dark:text-grapefruit">Start planning your route</p>
