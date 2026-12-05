@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useAuthStore } from './store/authStore';
 import { useRoute } from './hooks/useRoute';
 import { useThemeStore } from './store/themeStore';
@@ -65,7 +65,34 @@ function App() {
   const [isMobileCollapsed, setIsMobileCollapsed] = useState(false);
   const [isMobileFocused, setIsMobileFocused] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const [touchStartY, setTouchStartY] = useState<number | null>(null);
+  const [plannerHeight, setPlannerHeight] = useState(62);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMenuOpen(false);
+        menuTriggerRef.current?.focus();
+      }
+      if (event.key !== 'Tab') return;
+      const drawer = document.getElementById('app-navigation-drawer');
+      const focusable = drawer?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), [tabindex]:not([tabindex="-1"])');
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMenuOpen]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -92,6 +119,12 @@ function App() {
       setTouchStartY(null);
     } else if (diffY < -30 && isMobileCollapsed) {
       setIsMobileCollapsed(false);
+      setTouchStartY(null);
+    } else if (diffY < -30 && !isMobileCollapsed) {
+      setPlannerHeight((height) => Math.min(88, height + 12));
+      setTouchStartY(null);
+    } else if (diffY > 30 && !isMobileCollapsed) {
+      setPlannerHeight((height) => Math.max(45, height - 12));
       setTouchStartY(null);
     }
   };
@@ -299,7 +332,7 @@ function App() {
 
       {/* ── Floating Route Planner (Overlay / Mobile Bottom Sheet) ── */}
       {!sharedTripToken && (
-        <div className={`absolute z-[1000] bottom-0 left-0 w-full md:w-[420px] md:top-4 md:left-4 md:bottom-auto flex flex-col md:rounded-3xl rounded-t-[24px] shadow-[0_-8px_32px_rgba(0,0,0,0.18)] md:shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:md:shadow-[0_8px_30px_rgba(0,0,0,0.3)] bg-white dark:bg-[#1e2532] border-t md:border border-slate-200/80 dark:border-white/5 transition-all duration-300 ease-out pointer-events-auto overflow-hidden ${
+        <div style={!isMobileCollapsed && !isMobileFocused ? { height: `min(${plannerHeight}dvh, 85dvh)` } : undefined} className={`absolute z-[1000] bottom-0 left-0 w-full md:w-[420px] md:top-4 md:left-4 md:bottom-auto flex flex-col md:rounded-3xl rounded-t-[24px] shadow-[0_-8px_32px_rgba(0,0,0,0.18)] md:shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:md:shadow-[0_8px_30px_rgba(0,0,0,0.3)] bg-white dark:bg-[#1e2532] border-t md:border border-slate-200/80 dark:border-white/5 transition-all duration-300 ease-out pointer-events-auto overflow-hidden ${
           isMobileFocused
             ? 'fixed inset-0 h-full max-h-full rounded-none z-[3000]'
             : isMobileCollapsed
@@ -316,6 +349,11 @@ function App() {
             e.stopPropagation();
             setIsMobileCollapsed(!isMobileCollapsed);
           }}
+          role="button"
+          tabIndex={0}
+          aria-label={isMobileCollapsed ? 'Expand route planner' : 'Collapse route planner'}
+          aria-expanded={!isMobileCollapsed}
+          onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setIsMobileCollapsed((collapsed) => !collapsed); } }}
           className="md:hidden flex flex-col items-center pt-2.5 pb-1.5 shrink-0 cursor-pointer select-none border-b border-slate-100 dark:border-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
         >
           <div className="w-12 h-1.5 bg-slate-300 dark:bg-slate-600 rounded-full mb-1" />
@@ -383,6 +421,7 @@ function App() {
           <div className="flex items-center gap-1 md:gap-1.5 shrink-0">
 
             <Button
+              ref={menuTriggerRef}
               variant="ghost"
               size="icon"
               onClick={toggleTheme}
@@ -396,6 +435,9 @@ function App() {
               variant="ghost"
               size="icon"
               onClick={() => setIsMenuOpen((open) => !open)}
+              aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={isMenuOpen}
+              aria-controls="app-navigation-drawer"
               className="text-evergreen dark:text-porcelain hover:bg-slate-100 dark:hover:bg-white/10 h-7 w-7 md:h-8 md:w-8 rounded-full transition-colors shrink-0"
             >
               <Menu className="w-4 h-4 md:w-5 md:h-5" />
@@ -485,12 +527,12 @@ function App() {
       />
       
       {/* Drawer */}
-      <div className={`fixed top-0 bottom-0 left-0 w-[280px] max-w-[85vw] bg-white dark:bg-[#1e2532] shadow-[0_0_40px_rgba(0,0,0,0.3)] z-[4001] transition-transform duration-300 ease-out flex flex-col
+      <div id="app-navigation-drawer" role="dialog" aria-modal="true" aria-label="Navigation menu" aria-hidden={!isMenuOpen} inert={!isMenuOpen} className={`fixed top-0 bottom-0 left-0 w-[280px] max-w-[85vw] bg-white dark:bg-[#1e2532] shadow-[0_0_40px_rgba(0,0,0,0.3)] z-[4001] transition-transform duration-300 ease-out flex flex-col
         ${isMenuOpen ? 'translate-x-0' : '-translate-x-full'}
       `}>
         <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800 shrink-0">
           <span className="font-bold text-slate-800 dark:text-porcelain text-[16px]">Menu</span>
-          <button onClick={() => setIsMenuOpen(false)} className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-full transition-colors">
+          <button onClick={() => setIsMenuOpen(false)} aria-label="Close navigation menu" className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-full transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>

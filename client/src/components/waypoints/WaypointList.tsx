@@ -459,10 +459,12 @@ export const WaypointList: React.FC<WaypointListProps> = ({
 
       {/* ── Tab Bar ───────────────────────────────────────── */}
       {!isMobileFocused && (
-        <div className="flex bg-slate-100/70 dark:bg-slate-800/60 p-1.5 rounded-2xl mb-2.5 border border-slate-200/50 dark:border-white/5 shrink-0">
+        <div className="flex bg-slate-100/70 dark:bg-slate-800/60 p-1.5 rounded-2xl mb-2.5 border border-slate-200/50 dark:border-white/5 shrink-0" role="tablist" aria-label="Trip sections">
           {([['planner', Navigation, 'Route Planner'], ['saved', Bookmark, `Saved (${savedRoutes.length})`]] as const).map(([tab, Icon, label]) => (
             <button
               key={tab}
+              role="tab"
+              aria-selected={activeTab === tab}
               onClick={() => setActiveTab(tab)}
               className={`flex-1 py-2.5 rounded-xl text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-all ${
                 activeTab === tab
@@ -499,13 +501,16 @@ export const WaypointList: React.FC<WaypointListProps> = ({
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-2.5 shrink-0">
               
               {/* Travel Mode Bar */}
-              <div className="flex items-center gap-1 flex-1 min-w-0 overflow-x-auto custom-scrollbar bg-slate-100/80 dark:bg-slate-800/60 p-1.5 rounded-2xl">
+              <div className="flex items-center gap-1 flex-1 min-w-0 overflow-x-auto custom-scrollbar bg-slate-100/80 dark:bg-slate-800/60 p-1.5 rounded-2xl" role="group" aria-label="Choose travel mode">
                 {travelModes.map(mode => {
                   const selected = costing === mode.id;
                   const Icon = mode.icon;
                   return (
                     <button
                       key={mode.id}
+                      type="button"
+                      aria-pressed={selected}
+                      aria-label={`${mode.label}${selected ? ', selected' : ''}`}
                       onClick={() => setCosting?.(mode.id)}
                       className={`shrink-0 min-w-[56px] py-2 px-1.5 rounded-xl text-[11px] font-medium flex flex-col items-center gap-1 transition-all duration-200 whitespace-nowrap ${
                         selected
@@ -547,7 +552,13 @@ export const WaypointList: React.FC<WaypointListProps> = ({
           )}
 
           {/* Waypoint list — scrollable */}
-          <div className="flex-1 min-h-[180px] overflow-y-auto overflow-x-hidden pb-2 -mr-1 pr-1 custom-scrollbar">
+          <div className="flex-1 min-h-[180px] overflow-y-auto overflow-x-hidden pb-2 -mr-1 pr-1 custom-scrollbar" aria-label="Trip waypoints">
+            {validCount === 0 && (
+              <div className="mb-3 rounded-2xl border border-dashed border-evergreen/30 bg-evergreen/[0.04] p-3 text-xs text-slate-600 dark:border-grapefruit/30 dark:text-slate-300" role="note">
+                <p className="font-bold text-evergreen dark:text-grapefruit">Start planning your route</p>
+                <p className="mt-1">Search for a starting point, then add your destination. Use the grip beside a stop to reorder it.</p>
+              </div>
+            )}
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd} modifiers={[restrictToVerticalAxis, restrictToParentElement]}>
               <SortableContext items={slots.map(s => s.id)} strategy={verticalListSortingStrategy}>
                 <div className="space-y-0" ref={listRef}>
@@ -723,18 +734,18 @@ export const WaypointList: React.FC<WaypointListProps> = ({
 
           {/* Error */}
           {error && (
-            <div className="shrink-0 mt-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl flex items-start gap-2">
+              <div role="alert" className="shrink-0 mt-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
               <p className="text-xs text-red-300">{error}</p>
             </div>
           )}
 
           {/* ── Bottom Actions ─────────────────────────────── */}
-          <div className="shrink-0 pt-3 mt-auto border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+            <div className="shrink-0 pt-3 mt-auto border-t border-slate-100 dark:border-slate-800 space-y-2.5">
 
             {/* Route Stats */}
             {currentRoute && (
-              <div className={`bg-evergreen/10 dark:bg-grapefruit/10 border border-evergreen/20 dark:border-grapefruit/20 rounded-2xl px-4 py-3 flex justify-between items-center transition-all duration-300 ${loading ? 'border-dashed border-evergreen/40 dark:border-grapefruit/40' : ''}`}>
+              <div aria-live="polite" className={`bg-evergreen/10 dark:bg-grapefruit/10 border border-evergreen/20 dark:border-grapefruit/20 rounded-2xl px-4 py-3 flex justify-between items-center transition-all duration-300 ${loading ? 'border-dashed border-evergreen/40 dark:border-grapefruit/40' : ''}`}>
                 <div>
                   <p className="text-[15px] font-bold text-evergreen dark:text-grapefruit">
                     {loading ? (
@@ -772,7 +783,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                   </span>
                 ) : (
                   <span>
-                    {validCount < 2 ? 'Add 2+ stops to route' : error ? 'Calculation failed' : 'Route is up to date'}
+                    {validCount < 2 ? 'Add a start and destination' : error ? 'Route calculation needs attention' : currentRoute ? 'Route ready' : 'Preparing route'}
                   </span>
                 )}
                 {loading && <div className="absolute bottom-0 left-0 h-0.5 bg-evergreen dark:bg-grapefruit w-full animate-pulse" />}
