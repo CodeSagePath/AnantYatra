@@ -72,6 +72,14 @@ export const TripPlannerPanel = ({ waypoints, costing, startDate }: TripPlannerP
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !loading) setOpen(false);
+      if (event.key !== 'Tab') return;
+      const dialog = document.getElementById('trip-planner-dialog');
+      const focusable = dialog?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])');
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -156,7 +164,7 @@ export const TripPlannerPanel = ({ waypoints, costing, startDate }: TripPlannerP
 
       {open && (
         <div className="fixed inset-0 z-[4000] flex items-stretch justify-center bg-slate-950/60 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] backdrop-blur-sm sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget && !loading) setOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="trip-planner-title" className="flex h-full max-h-[100dvh] w-full max-w-5xl flex-col overflow-hidden bg-slate-50 shadow-2xl dark:bg-slate-950 sm:h-auto sm:max-h-[92dvh] sm:rounded-3xl">
+          <section id="trip-planner-dialog" role="dialog" aria-modal="true" aria-labelledby="trip-planner-title" tabIndex={-1} className="flex h-full max-h-[100dvh] w-full max-w-5xl flex-col overflow-hidden bg-slate-50 shadow-2xl dark:bg-slate-950 sm:h-auto sm:max-h-[92dvh] sm:rounded-3xl">
             <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:px-7 sm:py-5">
               <div>
                 <p className="mb-0.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-evergreen dark:text-grapefruit sm:text-xs"><Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> AI road trip planner</p>

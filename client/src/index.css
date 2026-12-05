@@ -14,6 +14,15 @@
   box-sizing: border-box;
 }
 
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #042A2B;
+  outline-offset: 2px;
+}
+
+.dark :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline-color: #FF6B6B;
+}
+
 html, body, #root {
   height: 100%;
   width: 100%;

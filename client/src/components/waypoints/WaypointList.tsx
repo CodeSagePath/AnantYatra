@@ -38,7 +38,7 @@ interface SortableItemProps {
   children: React.ReactNode;
 }
 
-const SortableItem: React.FC<SortableItemProps> = ({ id, children }) => {
+const SortableItem: React.FC<SortableItemProps> = ({ id, index, children }) => {
   const {
     attributes,
     listeners,
@@ -62,6 +62,7 @@ const SortableItem: React.FC<SortableItemProps> = ({ id, children }) => {
       <div
         {...attributes}
         {...listeners}
+        aria-label={`Reorder stop ${index + 1}`}
         className="cursor-grab active:cursor-grabbing w-[32px] h-[48px] md:h-[52px] flex items-center justify-center text-slate-300 dark:text-slate-600 hover:text-slate-500 dark:hover:text-slate-400 transition-colors shrink-0 z-10"
       >
         <GripVertical className="w-5 h-5" />
@@ -678,6 +679,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                                     text-[12px] font-semibold
                                   "
                                   title="Add a stop here"
+                                  aria-label={`Add stop after ${slot.waypoint?.name || `stop ${index + 1}`}`}
                                 >
                                   <div className="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center group-hover:bg-evergreen group-hover:text-white dark:group-hover:bg-grapefruit transition-colors">
                                     <Plus className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-90" />
@@ -720,6 +722,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
               ) : (
                 <button
                   onClick={addSlot}
+                  aria-label="Add destination waypoint"
                   className="w-full h-12 flex items-center gap-2 px-4 rounded-2xl bg-slate-100/80 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:text-evergreen dark:hover:text-grapefruit hover:border-evergreen/60 dark:hover:border-grapefruit/60 hover:bg-evergreen/5 dark:hover:bg-grapefruit/10 text-[14px] md:text-[13px] font-semibold transition-all"
                 >
                   <Plus className="w-4 h-4" />
@@ -763,6 +766,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                       `${currentRoute.distance.toFixed(1)} km`
                     )}
                   </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">{totalPlannedNights} planned {totalPlannedNights === 1 ? 'night' : 'nights'}</p>
                 </div>
                 <div className="text-right">
                   <p className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider font-bold">
@@ -796,6 +800,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                     onClick={() => setShowExportModal(true)}
                     className="w-11 h-11 flex items-center justify-center rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100/60 dark:bg-slate-800/40 text-slate-500 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-evergreen dark:hover:text-grapefruit transition-colors"
                     title="Export itinerary (PDF / SVG)"
+                    aria-label="Export itinerary"
                   >
                     <Download className="w-4 h-4" />
                   </button>
@@ -805,6 +810,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                     onClick={handleInitiateSave}
                     className="w-11 h-11 flex items-center justify-center rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100/60 dark:bg-slate-800/40 text-slate-500 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-evergreen dark:hover:text-grapefruit transition-colors"
                     title="Save or Update trip"
+                    aria-label="Save or update trip"
                   >
                     <Save className="w-4 h-4" />
                   </button>
