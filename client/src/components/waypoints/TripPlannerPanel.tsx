@@ -16,10 +16,14 @@ import {
   X,
 } from 'lucide-react';
 import { routeApi } from '../../api/endpoints';
+import type { WaypointSlot } from '../../hooks/useRoute';
 import type { TripPlanDraft, Waypoint } from '../../types';
+import { WaypointInput } from './WaypointInput';
 
 interface TripPlannerPanelProps {
   waypoints: Waypoint[];
+  slots?: WaypointSlot[];
+  onUpdateSlot?: (id: string, waypoint: Waypoint | null) => void;
   costing: string;
   startDate?: string | null;
 }
@@ -46,7 +50,7 @@ const formatDuration = (seconds: number): string => {
   return minutes ? `${hours} hr ${minutes} min` : `${hours} hr`;
 };
 
-export const TripPlannerPanel = ({ waypoints, costing, startDate }: TripPlannerPanelProps) => {
+export const TripPlannerPanel = ({ waypoints, slots, onUpdateSlot, costing, startDate }: TripPlannerPanelProps) => {
   const [open, setOpen] = useState(false);
   const [mobileView, setMobileView] = useState<'preferences' | 'plan'>('preferences');
   const [durationDays, setDurationDays] = useState(3);
@@ -68,6 +72,8 @@ export const TripPlannerPanel = ({ waypoints, costing, startDate }: TripPlannerP
   const canPlan = waypoints.length >= 2 && supportedMode;
   const origin = waypoints[0]?.name || 'Choose a starting point';
   const destination = waypoints[waypoints.length - 1]?.name || 'Choose a destination';
+  const originSlot = slots?.[0];
+  const destinationSlot = slots && slots.length > 1 ? slots[slots.length - 1] : undefined;
 
   useEffect(() => {
     if (!open) return;
@@ -184,10 +190,34 @@ export const TripPlannerPanel = ({ waypoints, costing, startDate }: TripPlannerP
               <div className={`min-h-0 border-b border-slate-200 p-4 dark:border-slate-800 sm:p-5 lg:block lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-7 ${mobileView === 'preferences' ? 'block' : 'hidden'}`}>
                 <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
                   <div className="mb-3 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500"><span>Your route</span><span className="flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 normal-case tracking-normal text-slate-700 dark:bg-slate-800 dark:text-slate-200">{costing === 'motorcycle' ? <Bike className="h-3.5 w-3.5" /> : <CarFront className="h-3.5 w-3.5" />}{getModeLabel(costing)}</span></div>
-                  <div className="flex items-center gap-3 text-sm font-semibold text-slate-800 dark:text-slate-100"><span className="h-2.5 w-2.5 rounded-full bg-evergreen dark:bg-grapefruit" /><span className="truncate">{origin}</span></div>
-                  <div className="ml-[4px] h-5 border-l border-dashed border-slate-300 dark:border-slate-700" />
-                  <div className="flex items-center gap-3 text-sm font-semibold text-slate-800 dark:text-slate-100"><span className="h-2.5 w-2.5 rounded-full border-2 border-evergreen dark:border-grapefruit" /><span className="truncate">{destination}</span></div>
-                  {waypoints.length > 2 && <p className="ml-6 mt-2 text-xs text-slate-500">Including {waypoints.length - 2} selected intermediate {waypoints.length - 2 === 1 ? 'stop' : 'stops'}</p>}
+                  {originSlot && destinationSlot && onUpdateSlot ? (
+                    <div className="space-y-2">
+                      <WaypointInput
+                        compact
+                        value={originSlot.waypoint}
+                        onChange={(wp) => onUpdateSlot(originSlot.id, wp)}
+                        onRemove={() => onUpdateSlot(originSlot.id, null)}
+                        placeholder="Choose a starting point..."
+                        isFirst
+                      />
+                      <WaypointInput
+                        compact
+                        value={destinationSlot.waypoint}
+                        onChange={(wp) => onUpdateSlot(destinationSlot.id, wp)}
+                        onRemove={() => onUpdateSlot(destinationSlot.id, null)}
+                        placeholder="Choose a destination..."
+                        isLast
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-3 text-sm font-semibold text-slate-800 dark:text-slate-100"><span className="h-2.5 w-2.5 rounded-full bg-evergreen dark:bg-grapefruit" /><span className="truncate">{origin}</span></div>
+                      <div className="ml-[4px] h-5 border-l border-dashed border-slate-300 dark:border-slate-700" />
+                      <div className="flex items-center gap-3 text-sm font-semibold text-slate-800 dark:text-slate-100"><span className="h-2.5 w-2.5 rounded-full border-2 border-evergreen dark:border-grapefruit" /><span className="truncate">{destination}</span></div>
+                    </>
+                  )}
+                  {waypoints.length > 2 && <p className="ml-8 mt-2 text-xs text-slate-500">Including {waypoints.length - 2} selected intermediate {waypoints.length - 2 === 1 ? 'stop' : 'stops'}</p>}
+                  {waypoints.length < 2 && <p className="mt-2.5 text-xs text-amber-600 dark:text-amber-400 font-medium">Search and pick both a starting point and a destination above to enable planning.</p>}
                 </div>
 
                 <form id="trip-planner-form" onSubmit={createPlan} className="space-y-5">
