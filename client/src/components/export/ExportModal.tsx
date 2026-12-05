@@ -29,6 +29,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [availableStates, setAvailableStates] = useState<string[]>([]);
   const [selectedState, setSelectedState] = useState<string>('');
   const [includeCheckins, setIncludeCheckins] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
 
   const validWaypoints = useMemo(() => waypoints.filter(Boolean), [waypoints]);
 
@@ -71,76 +72,72 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   const exportCheckins = includeCheckins ? checkins : [];
 
-  const handleExportPDF = () => {
-    exportToPDF(
-      tripName,
-      validWaypoints,
-      currentRoute?.legDistances,
-      currentRoute?.legDurations,
-      currentRoute?.distance,
-      currentRoute?.duration,
-      activeStartDate,
-      activeEndDate,
-      exportCheckins
-    );
-    onClose();
+  const runExport = async (action: () => Promise<void>) => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      await action();
+      onClose();
+    } finally {
+      setIsExporting(false);
+    }
   };
 
-  const handleExportSVGWithMap = () => {
-    exportToSVG(
-      tripName,
-      validWaypoints,
-      currentRoute?.legDistances,
-      currentRoute?.legDurations,
-      currentRoute?.distance,
-      currentRoute?.duration,
-      currentRoute?.polyline,
-      true,
-      exportCheckins
-    );
-    onClose();
-  };
+  const handleExportPDF = () => runExport(() => exportToPDF(
+    tripName,
+    validWaypoints,
+    currentRoute?.legDistances,
+    currentRoute?.legDurations,
+    currentRoute?.distance,
+    currentRoute?.duration,
+    activeStartDate,
+    activeEndDate,
+    exportCheckins
+  ));
 
-  const handleExportSVGRouteOnly = () => {
-    exportToSVG(
-      tripName,
-      validWaypoints,
-      currentRoute?.legDistances,
-      currentRoute?.legDurations,
-      currentRoute?.distance,
-      currentRoute?.duration,
-      currentRoute?.polyline,
-      false,
-      exportCheckins
-    );
-    onClose();
-  };
+  const handleExportSVGWithMap = () => runExport(() => exportToSVG(
+    tripName,
+    validWaypoints,
+    currentRoute?.legDistances,
+    currentRoute?.legDurations,
+    currentRoute?.distance,
+    currentRoute?.duration,
+    currentRoute?.polyline,
+    true,
+    exportCheckins
+  ));
 
-  const handleExportDayToDayPDF = () => {
-    exportDayToDayPDF(
-      tripName,
-      validWaypoints,
-      currentRoute?.legDistances,
-      currentRoute?.legDurations,
-      exportCheckins
-    );
-    onClose();
-  };
+  const handleExportSVGRouteOnly = () => runExport(() => exportToSVG(
+    tripName,
+    validWaypoints,
+    currentRoute?.legDistances,
+    currentRoute?.legDurations,
+    currentRoute?.distance,
+    currentRoute?.duration,
+    currentRoute?.polyline,
+    false,
+    exportCheckins
+  ));
 
-  const handleExportDayToDaySVG = () => {
-    exportDayToDaySVG(
-      tripName,
-      validWaypoints,
-      currentRoute?.legDistances,
-      currentRoute?.legDurations,
-      currentRoute?.distance,
-      currentRoute?.duration,
-      currentRoute?.polyline,
-      true,
-      exportCheckins
-    );
-    onClose();
-  };
+  const handleExportDayToDayPDF = () => runExport(() => exportDayToDayPDF(
+    tripName,
+    validWaypoints,
+    currentRoute?.legDistances,
+    currentRoute?.legDurations,
+    exportCheckins
+  ));
+
+  const handleExportDayToDaySVG = () => runExport(() => exportDayToDaySVG(
+    tripName,
+    validWaypoints,
+    currentRoute?.legDistances,
+    currentRoute?.legDurations,
+    currentRoute?.distance,
+    currentRoute?.duration,
+    currentRoute?.polyline,
+    true,
+    exportCheckins
+  ));
 
   return (
     <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
@@ -328,20 +325,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 </select>
                 <div className="flex gap-2 w-full sm:w-auto">
                   <button 
-                    onClick={() => {
-                      exportStateWiseSVG(selectedState, validWaypoints, currentRoute?.polyline);
-                      onClose();
-                    }}
-                    className="flex-1 sm:flex-none px-3 h-9 bg-purple-100 hover:bg-purple-200 dark:bg-purple-500/20 dark:hover:bg-purple-500/30 text-purple-700 dark:text-purple-400 rounded-lg text-[12px] font-bold transition-colors"
+                    onClick={() => runExport(() => exportStateWiseSVG(selectedState, validWaypoints, currentRoute?.polyline))}
+                    disabled={isExporting}
+                    className="flex-1 sm:flex-none px-3 h-9 bg-purple-100 hover:bg-purple-200 dark:bg-purple-500/20 dark:hover:bg-purple-500/30 text-purple-700 dark:text-purple-400 rounded-lg text-[12px] font-bold transition-colors disabled:opacity-60"
                   >
                     SVG
                   </button>
                   <button 
-                    onClick={() => {
-                      exportStateWisePDF(selectedState, validWaypoints, currentRoute?.polyline);
-                      onClose();
-                    }}
-                    className="flex-1 sm:flex-none px-3 h-9 bg-purple-100 hover:bg-purple-200 dark:bg-purple-500/20 dark:hover:bg-purple-500/30 text-purple-700 dark:text-purple-400 rounded-lg text-[12px] font-bold transition-colors"
+                    onClick={() => runExport(() => exportStateWisePDF(selectedState, validWaypoints, currentRoute?.polyline))}
+                    disabled={isExporting}
+                    className="flex-1 sm:flex-none px-3 h-9 bg-purple-100 hover:bg-purple-200 dark:bg-purple-500/20 dark:hover:bg-purple-500/30 text-purple-700 dark:text-purple-400 rounded-lg text-[12px] font-bold transition-colors disabled:opacity-60"
                   >
                     PDF
                   </button>
