@@ -40,6 +40,11 @@ html, body, #root {
 .leaflet-bottom {
   z-index: 2;
 }
+@media (max-width: 767px) {
+  .leaflet-top {
+    top: 64px;
+  }
+}
 
 /* Dark mode map container & OSM tiles without inverting overlays/markers/popups */
 .dark .leaflet-container {
