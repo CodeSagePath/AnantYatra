@@ -123,6 +123,7 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
             onClick={() => value && setShowInfoPopover(!showInfoPopover)}
             className={`mt-[14px] bg-white dark:bg-[#1a2030] rounded-full z-10 focus:outline-none ${value ? 'cursor-pointer hover:scale-110 transition-transform' : ''}`}
             title={value ? "Click or hover for place details" : undefined}
+            aria-label={value ? `Show details for ${value.name}` : 'Waypoint location'}
           >
             {isFirst ? (
               <Circle className="w-4 h-4 text-evergreen dark:text-emerald-400 fill-white dark:fill-midnight-1 shrink-0" />
@@ -234,6 +235,7 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
             onClick={onRemove}
             className="w-[40px] h-[48px] md:h-[52px] flex items-center justify-center text-slate-300 dark:text-slate-600 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-2xl transition-all cursor-pointer"
             title="Remove stop"
+            aria-label={`Remove ${value?.name || 'waypoint'}`}
           >
             <X className="w-[18px] h-[18px]" />
           </button>
