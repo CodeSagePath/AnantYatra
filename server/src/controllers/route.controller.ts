@@ -94,8 +94,11 @@ export const calculatePublicRoute = async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'At least 2 waypoints required' });
     }
 
-    // Calculate the route using Valhalla
+    const routingStartedAt = performance.now();
     const routeData = await fetchValhallaRoute(waypoints, costing);
+    if (process.env.NODE_ENV !== 'production' || process.env.PERFORMANCE_LOGS === 'true') {
+      console.info(`[performance] route engine and response preparation: ${(performance.now() - routingStartedAt).toFixed(0)} ms`);
+    }
     
     // Return the calculated data without saving to DB
     return res.json(routeData);

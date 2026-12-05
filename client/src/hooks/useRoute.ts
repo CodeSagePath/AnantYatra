@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { routeApi } from '../api/endpoints';
 import type { Waypoint, Route } from '../types';
 import { AxiosError } from 'axios';
+import { isPerformanceProfilingEnabled } from '../utils/performance';
 
 export interface WaypointSlot {
   id: string;
@@ -29,9 +30,11 @@ export const useRoute = () => {
   const [costing, setCosting] = useState<string>('auto');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const activeRouteRequest = useRef<AbortController | null>(null);
+  const routeRequestId = useRef(0);
 
   // Derived valid waypoints
-  const waypoints = slots.map((s) => s.waypoint).filter(Boolean) as Waypoint[];
+  const waypoints = useMemo(() => slots.map((s) => s.waypoint).filter(Boolean) as Waypoint[], [slots]);
 
   // Persist draft route
   useEffect(() => {
@@ -83,17 +86,31 @@ export const useRoute = () => {
   };
 
   const calculateRoute = useCallback(async (name: string, wps: Waypoint[], mode: string = costing) => {
+    const requestId = ++routeRequestId.current;
+    activeRouteRequest.current?.abort();
+
     if (wps.length < 2) {
+      setLoading(false);
+      setError(null);
       setCurrentRoute(null); // Clear route if less than 2
       return;
     }
 
+    const controller = new AbortController();
+    activeRouteRequest.current = controller;
     setLoading(true);
     setError(null);
+    const startedAt = performance.now();
     try {
-      const response = await routeApi.calculateRoute({ name, waypoints: wps, costing: mode });
+      const response = await routeApi.calculateRoute({ name, waypoints: wps, costing: mode }, controller.signal);
+      if (requestId !== routeRequestId.current) return;
       setCurrentRoute(response.data);
+      if (isPerformanceProfilingEnabled()) {
+        console.info(`[performance] route preview: ${(performance.now() - startedAt).toFixed(0)} ms`);
+      }
     } catch (err: unknown) {
+      if (controller.signal.aborted || (err instanceof AxiosError && err.code === 'ERR_CANCELED')) return;
+      if (requestId !== routeRequestId.current) return;
       if (err instanceof AxiosError) {
         const serverErr = err?.response?.data?.error;
         setError(serverErr || err.message || 'Failed to calculate route');
@@ -101,7 +118,10 @@ export const useRoute = () => {
         setError('Failed to calculate route');
       }
     } finally {
-      setLoading(false);
+      if (requestId === routeRequestId.current) {
+        activeRouteRequest.current = null;
+        setLoading(false);
+      }
     }
   }, [costing]);
 
@@ -233,6 +253,8 @@ export const useRoute = () => {
   
   // Auto-calculation effect
   useEffect(() => {
+    routeRequestId.current += 1;
+    activeRouteRequest.current?.abort();
     const delayDebounce = setTimeout(() => {
       if (waypoints.length >= 2) {
         calculateRoute('My Journey', waypoints, costing);

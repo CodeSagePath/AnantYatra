@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Marker, Popup, Polyline } from 'react-leaflet';
 import L from 'leaflet';
 import type { Checkin } from '../../types';
@@ -78,7 +78,11 @@ const deduplicateCheckins = (rawCheckins: Checkin[]): GroupedCheckin[] => {
 };
 
 // Create custom leaflet marker for Latest Check-in
+let latestIcon: L.DivIcon | undefined;
+const breadcrumbIcons = new Map<number, L.DivIcon>();
+
 const createLatestIcon = () => {
+  if (latestIcon) return latestIcon;
   const svgHtml = `
     <div style="position: relative; display: flex; align-items: center; justify-content: center; width: 46px; height: 46px;">
       <div style="position: absolute; inset: 0; background: rgba(16, 185, 129, 0.3); border-radius: 9999px; animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>
@@ -93,17 +97,20 @@ const createLatestIcon = () => {
     </div>
   `;
 
-  return L.divIcon({
+  latestIcon = L.divIcon({
     html: svgHtml,
     className: 'custom-latest-marker bg-transparent border-none',
     iconSize: [46, 46],
     iconAnchor: [23, 23],
     popupAnchor: [0, -23],
   });
+  return latestIcon;
 };
 
 // Create custom leaflet marker for Previous Check-in Breadcrumbs
 const createBreadcrumbIcon = (index: number) => {
+  const cachedIcon = breadcrumbIcons.get(index);
+  if (cachedIcon) return cachedIcon;
   const svgHtml = `
     <div style="position: relative; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px;">
       <div style="background: #1e293b; color: #94a3b8; border: 2px solid #64748b; border-radius: 9999px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; box-shadow: 0px 2px 8px rgba(0,0,0,0.3);">
@@ -112,13 +119,15 @@ const createBreadcrumbIcon = (index: number) => {
     </div>
   `;
 
-  return L.divIcon({
+  const icon = L.divIcon({
     html: svgHtml,
     className: 'custom-breadcrumb-marker bg-transparent border-none',
     iconSize: [32, 32],
     iconAnchor: [16, 16],
     popupAnchor: [0, -16],
   });
+  breadcrumbIcons.set(index, icon);
+  return icon;
 };
 
 interface CheckinTrailProps {
@@ -126,7 +135,7 @@ interface CheckinTrailProps {
 }
 
 export const CheckinTrail: React.FC<CheckinTrailProps> = ({ checkins }) => {
-  const grouped = deduplicateCheckins(checkins);
+  const grouped = useMemo(() => deduplicateCheckins(checkins), [checkins]);
 
   if (grouped.length === 0) return null;
 

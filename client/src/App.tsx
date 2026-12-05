@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react';
 import { useAuthStore } from './store/authStore';
 import { useRoute } from './hooks/useRoute';
 import { useThemeStore } from './store/themeStore';
@@ -8,17 +8,18 @@ import { reverseGeocodeClient } from './utils/location';
 
 import { LoginForm } from './components/auth/LoginForm';
 import { RegisterForm } from './components/auth/RegisterForm';
-import { MapView } from './components/map/MapView';
-import { RoutePolyline } from './components/map/RoutePolyline';
-import { CarMarker } from './components/map/CarMarker';
 import { WaypointList } from './components/waypoints/WaypointList';
-import { CheckinModal } from './components/checkin/CheckinModal';
-import { AdminDashboardModal } from './components/admin/AdminDashboardModal';
-import { SettingsModal } from './components/settings/SettingsModal';
 import { InstallAppBanner } from './components/pwa/InstallAppBanner';
 import { Button } from './components/ui/button';
 import { SharedTripView } from './components/shared/SharedTripView';
 import { LogOut, UserCircle, X, Sun, Moon, Navigation, Shield, Settings, ArrowLeft, Menu, Compass, MapPin, ChevronDown, ChevronUp } from 'lucide-react';
+
+const MapView = lazy(() => import('./components/map/MapView').then((module) => ({ default: module.MapView })));
+const RoutePolyline = lazy(() => import('./components/map/RoutePolyline').then((module) => ({ default: module.RoutePolyline })));
+const CarMarker = lazy(() => import('./components/map/CarMarker').then((module) => ({ default: module.CarMarker })));
+const CheckinModal = lazy(() => import('./components/checkin/CheckinModal').then((module) => ({ default: module.CheckinModal })));
+const AdminDashboardModal = lazy(() => import('./components/admin/AdminDashboardModal').then((module) => ({ default: module.AdminDashboardModal })));
+const SettingsModal = lazy(() => import('./components/settings/SettingsModal').then((module) => ({ default: module.SettingsModal })));
 
 function App() {
   const { isAuthenticated, user, logout, autoCheckinEnabled } = useAuthStore();
@@ -57,6 +58,7 @@ function App() {
   const [activeCheckin, setActiveCheckin] = useState<Checkin | null>(null);
   const [userCheckins, setUserCheckins] = useState<Checkin[]>([]);
   const [showCheckinTrail, setShowCheckinTrail] = useState<boolean>(true);
+  const [mapReady, setMapReady] = useState(false);
 
   const [sharedTripToken, setSharedTripToken] = useState<string | null>(
     () => new URLSearchParams(window.location.search).get('trip') || new URLSearchParams(window.location.search).get('share')
@@ -71,6 +73,11 @@ function App() {
   const closeMenu = useCallback(() => {
     setIsMenuOpen(false);
     menuTriggerRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMapReady(true), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -135,9 +142,6 @@ function App() {
       setTouchStartY(null);
     } else if (diffY < -30 && !isMobileCollapsed) {
       setPlannerHeight((height) => Math.min(88, height + 12));
-      setTouchStartY(null);
-    } else if (diffY > 30 && !isMobileCollapsed) {
-      setPlannerHeight((height) => Math.max(45, height - 12));
       setTouchStartY(null);
     }
   };
@@ -271,27 +275,19 @@ function App() {
       )}
 
       {/* ── Checkin & Admin Modals ───────────────────────────── */}
-      <CheckinModal
-        isOpen={showCheckinModal}
-        onClose={() => setShowCheckinModal(false)}
-      />
-
-      <AdminDashboardModal
-        isOpen={showAdminModal}
-        onClose={() => setShowAdminModal(false)}
-        onSelectCheckinOnMap={(checkin) => {
-          setActiveCheckin(checkin);
-        }}
-      />
-
-      <SettingsModal
-        isOpen={showSettingsModal}
-        onClose={() => setShowSettingsModal(false)}
-      />
+      <Suspense fallback={null}>
+        {showCheckinModal && <CheckinModal isOpen onClose={() => setShowCheckinModal(false)} />}
+        {showAdminModal && <AdminDashboardModal
+          isOpen
+          onClose={() => setShowAdminModal(false)}
+          onSelectCheckinOnMap={(checkin) => setActiveCheckin(checkin)}
+        />}
+        {showSettingsModal && <SettingsModal isOpen onClose={() => setShowSettingsModal(false)} />}
+      </Suspense>
 
       {/* ── Full-screen Map (Base Layer) ────────────────────── */}
       <div className="absolute inset-0 z-0">
-        <MapView
+        {mapReady ? <Suspense fallback={<div className="h-full w-full bg-slate-100 dark:bg-midnight-1" aria-label="Loading map" />}><MapView
           waypoints={sharedRouteData ? sharedRouteData.waypoints : waypoints}
           checkins={showCheckinTrail ? userCheckins : []}
           startDate={sharedRouteData ? (sharedRouteData.startDate || null) : startDate}
@@ -306,7 +302,7 @@ function App() {
           {activeCheckin && (
             <CarMarker checkin={activeCheckin} />
           )}
-        </MapView>
+        </MapView></Suspense> : <div className="h-full w-full bg-slate-100 dark:bg-midnight-1" aria-label="Loading map" />}
 
         {/* Floating Check-in Trail Toggle Button */}
         {isAuthenticated && userCheckins.length > 0 && (
