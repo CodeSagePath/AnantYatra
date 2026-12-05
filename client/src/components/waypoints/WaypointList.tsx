@@ -732,7 +732,13 @@ export const WaypointList: React.FC<WaypointListProps> = ({
               )}
             </div>
             {!isMobileFocused && (
-              <TripPlannerPanel waypoints={validWaypoints} costing={costing} startDate={startDate} />
+              <TripPlannerPanel
+                waypoints={validWaypoints}
+                slots={slots}
+                onUpdateSlot={updateSlot}
+                costing={costing}
+                startDate={startDate}
+              />
             )}
           </div>
 

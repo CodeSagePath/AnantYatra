@@ -16,6 +16,7 @@ interface WaypointInputProps {
   placeholder?: string;
   isFirst?: boolean;
   isLast?: boolean;
+  compact?: boolean;
 }
 
 export const WaypointInput: React.FC<WaypointInputProps> = ({
@@ -27,6 +28,7 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
   placeholder = 'Choose destination...',
   isFirst,
   isLast,
+  compact = false,
 }) => {
   const [query, setQuery] = useState(value?.name || '');
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -122,7 +124,9 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
     const newRecents = [place, ...filtered].slice(0, 5);
     localStorage.setItem('anantyatra_recent_searches', JSON.stringify(newRecents));
     setRecentSearches(newRecents);
-    setShowSchedule(true); // Auto open schedule on selection
+    if (!compact) {
+      setShowSchedule(true); // Auto open schedule on selection
+    }
   };
 
   const showDropdown =
@@ -138,18 +142,18 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
         {/* Timeline Icon column — exactly 44px center */}
         <div 
           className="relative flex flex-col items-center justify-start w-[24px] shrink-0 self-stretch z-10"
-          onMouseEnter={() => value && setShowInfoPopover(true)}
+          onMouseEnter={() => !compact && value && setShowInfoPopover(true)}
           onMouseLeave={() => setShowInfoPopover(false)}
         >
           {/* Connector line drawn from center of icon, going down to bottom */}
           {!isLast && (
-            <div className="absolute top-[28px] bottom-[-8px] left-[11px] w-[2px] bg-slate-200 dark:bg-slate-700 pointer-events-none z-0" />
+            <div className={`absolute ${compact ? 'top-[24px] bottom-[-10px]' : 'top-[28px] bottom-[-8px]'} left-[11px] w-[2px] bg-slate-200 dark:bg-slate-700 pointer-events-none z-0`} />
           )}
           <button
             type="button"
-            onClick={() => value && setShowInfoPopover(!showInfoPopover)}
-            className={`mt-[14px] bg-white dark:bg-[#1a2030] rounded-full z-10 focus:outline-none ${value ? 'cursor-pointer hover:scale-110 transition-transform' : ''}`}
-            title={value ? "Click or hover for place details" : undefined}
+            onClick={() => !compact && value && setShowInfoPopover(!showInfoPopover)}
+            className={`${compact ? 'mt-[11px]' : 'mt-[14px]'} bg-white dark:bg-[#1a2030] rounded-full z-10 focus:outline-none ${!compact && value ? 'cursor-pointer hover:scale-110 transition-transform' : ''}`}
+            title={!compact && value ? "Click or hover for place details" : undefined}
             aria-label={value ? `Show details for ${value.name}` : 'Waypoint location'}
           >
             {isFirst ? (
@@ -162,7 +166,7 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
           </button>
 
           {/* Place Info Tooltip Popover */}
-          {value && showInfoPopover && (
+          {!compact && value && showInfoPopover && (
             <div className="absolute left-7 top-2 z-[3000] w-64 bg-white dark:bg-[#0f172a] rounded-2xl p-3.5 shadow-xl border border-slate-200 dark:border-slate-800 animate-fade-in text-left pointer-events-auto">
               <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-1.5 mb-1.5">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-evergreen dark:text-grapefruit bg-evergreen/10 dark:bg-grapefruit/10 px-2 py-0.5 rounded-md">
@@ -234,7 +238,7 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
             }}
             placeholder={placeholder}
             className={`
-              w-full h-[48px] md:h-[52px] pl-4 pr-10 text-[15px] md:text-[14px] font-medium rounded-2xl outline-none
+              w-full ${compact ? 'h-[40px] pl-3.5 pr-9 text-[13px] rounded-xl' : 'h-[48px] md:h-[52px] pl-4 pr-10 text-[15px] md:text-[14px] rounded-2xl'} font-medium outline-none
               bg-slate-100/80 dark:bg-slate-800/70
               border border-transparent
               text-slate-800 dark:text-slate-100
@@ -246,42 +250,58 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
               ${value ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700' : ''}
             `}
           />
-          {loading && (
-            <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-evergreen dark:text-grapefruit animate-spin" />
-          )}
+          {loading ? (
+            <Loader2 className={`absolute ${compact ? 'right-3' : 'right-4'} top-1/2 -translate-y-1/2 w-4 h-4 text-evergreen dark:text-grapefruit animate-spin`} />
+          ) : compact && (value || query) ? (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setResults([]);
+                setIsOpen(false);
+                onChange(null);
+              }}
+              aria-label={`Clear ${placeholder}`}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded-full"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          ) : null}
         </div>
 
         {/* Actions Container */}
-        <div className="flex items-center gap-0.5 ml-1 shrink-0 z-10">
-          {/* Schedule toggle button */}
-          {value && (
-            <button
-              onClick={() => setShowSchedule(!showSchedule)}
-              className={`w-[40px] h-[48px] md:h-[52px] flex items-center justify-center rounded-2xl transition-all cursor-pointer ${
-                showSchedule 
-                  ? 'text-evergreen dark:text-grapefruit bg-evergreen/10 dark:bg-grapefruit/10' 
-                  : 'text-slate-300 dark:text-slate-600 hover:text-slate-500 dark:hover:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50'
-              }`}
-              title="Schedule / Notes"
-            >
-              <Calendar className="w-[18px] h-[18px]" />
-            </button>
-          )}
+        {!compact && (
+          <div className="flex items-center gap-0.5 ml-1 shrink-0 z-10">
+            {/* Schedule toggle button */}
+            {value && (
+              <button
+                onClick={() => setShowSchedule(!showSchedule)}
+                className={`w-[40px] h-[48px] md:h-[52px] flex items-center justify-center rounded-2xl transition-all cursor-pointer ${
+                  showSchedule 
+                    ? 'text-evergreen dark:text-grapefruit bg-evergreen/10 dark:bg-grapefruit/10' 
+                    : 'text-slate-300 dark:text-slate-600 hover:text-slate-500 dark:hover:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50'
+                }`}
+                title="Schedule / Notes"
+              >
+                <Calendar className="w-[18px] h-[18px]" />
+              </button>
+            )}
 
-          {/* Remove stop button */}
-          <button
-            onClick={onRemove}
-            className="w-[40px] h-[48px] md:h-[52px] flex items-center justify-center text-slate-300 dark:text-slate-600 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-2xl transition-all cursor-pointer"
-            title="Remove stop"
-            aria-label={`Remove ${value?.name || 'waypoint'}`}
-          >
-            <X className="w-[18px] h-[18px]" />
-          </button>
-        </div>
+            {/* Remove stop button */}
+            <button
+              onClick={onRemove}
+              className="w-[40px] h-[48px] md:h-[52px] flex items-center justify-center text-slate-300 dark:text-slate-600 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-2xl transition-all cursor-pointer"
+              title="Remove stop"
+              aria-label={`Remove ${value?.name || 'waypoint'}`}
+            >
+              <X className="w-[18px] h-[18px]" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Schedule UI Panel */}
-      {value && showSchedule && (
+      {!compact && value && showSchedule && (
         <div className="ml-[32px] mt-2 pr-3 z-10 relative">
           <div className="bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-700/50 p-3 text-[12px] flex flex-col gap-2.5 shadow-sm">
             
@@ -353,7 +373,7 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
           showDropdown ? 'max-h-[350px] opacity-100 mt-2 mb-3' : 'max-h-0 opacity-0 mt-0 mb-0'
         }`}
       >
-        <div className="ml-[32px] mr-[40px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl overflow-hidden max-h-[320px] overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800">
+        <div className={`${compact ? 'ml-[34px] mr-0' : 'ml-[32px] mr-[40px]'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl overflow-hidden max-h-[320px] overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-800`}>
           {query.length >= 3 && results.length === 0 && !loading && !isTyping && (
             <div className="p-4 text-center text-[14px] text-slate-400 dark:text-slate-500">
               No results for "<span className="font-semibold text-slate-600 dark:text-slate-300">{query}</span>"
