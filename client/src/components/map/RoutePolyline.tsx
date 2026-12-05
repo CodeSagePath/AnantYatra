@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Polyline, useMap } from 'react-leaflet';
 
 interface RoutePolylineProps {
@@ -43,17 +43,16 @@ function decodePolyline6(str: string): [number, number][] {
 export const RoutePolyline: React.FC<RoutePolylineProps> = ({ encodedPolyline }) => {
   const map = useMap();
 
-  const decodedPositions = useMemo(() => {
-    if (!encodedPolyline) return [];
-    const positions = decodePolyline6(encodedPolyline);
-    
-    // Auto fit map to the route bounds when polyline changes
-    if (positions.length > 0) {
-      map.fitBounds(positions, { padding: [50, 50] });
+  const decodedPositions = useMemo(
+    () => encodedPolyline ? decodePolyline6(encodedPolyline) : [],
+    [encodedPolyline],
+  );
+
+  useEffect(() => {
+    if (decodedPositions.length > 0) {
+      map.fitBounds(decodedPositions, { padding: [50, 50] });
     }
-    
-    return positions;
-  }, [encodedPolyline, map]);
+  }, [decodedPositions, map]);
 
   if (decodedPositions.length === 0) return null;
 

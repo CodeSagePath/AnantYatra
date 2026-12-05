@@ -13,7 +13,8 @@ export const searchApi = {
 };
 
 export const routeApi = {
-  calculateRoute: (data: Record<string, unknown>) => apiClient.post<Route>('/routes/calculate', data),
+  calculateRoute: (data: Record<string, unknown>, signal?: AbortSignal) =>
+    apiClient.post<Route>('/routes/calculate', data, { signal }),
   createAiPlan: (data: { request: Record<string, unknown>; waypoints: Waypoint[] }) =>
     apiClient.post<{ plan: TripPlanDraft; route: PlannerRouteAlternative; places: Record<string, string> }>('/routes/ai-plan', data),
   getSavedRoutes: () => apiClient.get<Route[]>('/routes'),

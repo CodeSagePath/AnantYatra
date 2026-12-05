@@ -7,11 +7,12 @@ import { WaypointInput } from './WaypointInput';
 import { useAuthStore } from '../../store/authStore';
 import { routeApi } from '../../api/endpoints';
 import { SaveModal } from './SaveModal';
-import { ExportModal } from '../export/ExportModal';
 import { TripScheduleBar } from './TripScheduleBar';
 import { DatePropagationModal, type PropagationModalType } from './DatePropagationModal';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { TripPlannerPanel } from './TripPlannerPanel';
+
+const LazyExportModal = React.lazy(() => import('../export/ExportModal').then((module) => ({ default: module.ExportModal })));
 
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import {
@@ -943,16 +944,20 @@ export const WaypointList: React.FC<WaypointListProps> = ({
         onUpdateExisting={handleUpdateExisting}
       />
 
-      <ExportModal
-        isOpen={showExportModal}
-        onClose={() => setShowExportModal(false)}
-        waypoints={validWaypoints}
-        currentRoute={currentRoute}
-        checkins={checkins}
-        tripName={defaultTripName}
-        startDate={startDate}
-        endDate={endDate}
-      />
+      {showExportModal && (
+        <React.Suspense fallback={null}>
+          <LazyExportModal
+            isOpen
+            onClose={() => setShowExportModal(false)}
+            waypoints={validWaypoints}
+            currentRoute={currentRoute}
+            checkins={checkins}
+            tripName={defaultTripName}
+            startDate={startDate}
+            endDate={endDate}
+          />
+        </React.Suspense>
+      )}
 
       <DatePropagationModal
         isOpen={propModalState.isOpen}

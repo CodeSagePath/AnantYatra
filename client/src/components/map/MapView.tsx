@@ -1,16 +1,22 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { MapContainer, TileLayer, useMap, Marker, Popup, Tooltip, ZoomControl } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import type { Waypoint, Checkin } from '../../types';
 import { CheckinTrail } from './CheckinTrail';
+import { isPerformanceProfilingEnabled } from '../../utils/performance';
 
 const apiBaseUrl = (
   import.meta.env.VITE_API_URL || 'https://anantyatra.codesagepath.dev/api'
 ).replace(/\/+$/, '');
 const osmDataOfferUrl = `${apiBaseUrl}/data/osm`;
 
+const markerIcons = new Map<string, L.DivIcon>();
+
 const createCustomIcon = (index: number, total: number) => {
+  const key = `${index}:${total}`;
+  const cachedIcon = markerIcons.get(key);
+  if (cachedIcon) return cachedIcon;
   const isLast = index === total - 1 && total > 1;
   const color = isLast ? '#FF6B6B' : '#042A2B'; 
 
@@ -20,13 +26,15 @@ const createCustomIcon = (index: number, total: number) => {
     </svg>
   `;
 
-  return L.divIcon({
+  const icon = L.divIcon({
     html: svgHtml,
     className: 'custom-leaflet-marker bg-transparent border-none',
     iconSize: [36, 36],
     iconAnchor: [18, 36],
     popupAnchor: [0, -36],
   });
+  markerIcons.set(key, icon);
+  return icon;
 };
 
 const getNightsFromStayDuration = (dur?: string): number => {
@@ -36,6 +44,18 @@ const getNightsFromStayDuration = (dur?: string): number => {
   if (dur === '3 Nights') return 3;
   if (dur === '4+ Nights') return 4;
   return 0;
+};
+
+const getAccumulatedNightsByWaypoint = (waypoints: Waypoint[]): number[] => {
+  let accumulatedNights = 0;
+  const nightsByWaypoint: number[] = [];
+
+  for (const waypoint of waypoints) {
+    nightsByWaypoint.push(accumulatedNights);
+    accumulatedNights += getNightsFromStayDuration(waypoint.stayDuration);
+  }
+
+  return nightsByWaypoint;
 };
 
 interface MapViewProps {
@@ -49,24 +69,53 @@ interface MapViewProps {
 
 const MapUpdater = ({ waypoints, centerLocation, isCollapsed }: { waypoints: Waypoint[]; centerLocation?: [number, number] | null; isCollapsed?: boolean }) => {
   const map = useMap();
+  const waypointCoordinates = waypoints.map((waypoint) => `${waypoint.lat},${waypoint.lon}`).join(';');
+  const centerLat = centerLocation?.[0];
+  const centerLon = centerLocation?.[1];
   useEffect(() => {
     const timer = setTimeout(() => {
       map.invalidateSize();
     }, 300);
 
-    if (centerLocation) {
-      map.setView(centerLocation, 15, { animate: true });
-    } else if (waypoints.length > 0) {
-      const bounds = L.latLngBounds(waypoints.map((wp) => [wp.lat, wp.lon]));
+    if (centerLat !== undefined && centerLon !== undefined) {
+      map.setView([centerLat, centerLon], 15, { animate: true });
+    } else if (waypointCoordinates) {
+      const points = waypointCoordinates.split(';').map((coordinate) => coordinate.split(',').map(Number) as [number, number]);
+      const bounds = L.latLngBounds(points);
       map.fitBounds(bounds, { padding: [60, 60], maxZoom: 14 });
     }
 
     return () => clearTimeout(timer);
-  }, [waypoints, centerLocation, isCollapsed, map]);
+  }, [waypointCoordinates, centerLat, centerLon, isCollapsed, map]);
+  return null;
+};
+
+const MapInteractionMonitor = () => {
+  const map = useMap();
+
+  useEffect(() => {
+    if (!isPerformanceProfilingEnabled()) return;
+    const container = map.getContainer();
+    const measureFrameResponse = () => {
+      const startedAt = performance.now();
+      requestAnimationFrame(() => {
+        console.info(`[performance] map input to next frame: ${(performance.now() - startedAt).toFixed(1)} ms`);
+      });
+    };
+
+    container.addEventListener('pointerdown', measureFrameResponse, { passive: true });
+    return () => container.removeEventListener('pointerdown', measureFrameResponse);
+  }, [map]);
+
   return null;
 };
 
 export const MapView = ({ waypoints, checkins, centerLocation, startDate, isCollapsed, children }: MapViewProps) => {
+  const accumulatedNightsByWaypoint = useMemo(
+    () => getAccumulatedNightsByWaypoint(waypoints),
+    [waypoints],
+  );
+
   return (
     <div className="w-full h-full">
       <MapContainer
@@ -82,9 +131,7 @@ export const MapView = ({ waypoints, checkins, centerLocation, startDate, isColl
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         {waypoints.map((wp, i) => {
-          const accumulatedNights = waypoints
-            .slice(0, i)
-            .reduce((sum, prevWp) => sum + getNightsFromStayDuration(prevWp.stayDuration), 0);
+          const accumulatedNights = accumulatedNightsByWaypoint[i];
           
           const dayNumber = Math.floor(accumulatedNights) + 1;
 
@@ -179,6 +226,7 @@ export const MapView = ({ waypoints, checkins, centerLocation, startDate, isColl
         })}
         {checkins && checkins.length > 0 && <CheckinTrail checkins={checkins} />}
         {children}
+        <MapInteractionMonitor />
         <MapUpdater waypoints={waypoints} centerLocation={centerLocation} isCollapsed={isCollapsed} />
       </MapContainer>
     </div>
