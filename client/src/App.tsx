@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuthStore } from './store/authStore';
 import { useRoute } from './hooks/useRoute';
 import { useThemeStore } from './store/themeStore';
@@ -68,13 +68,26 @@ function App() {
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const [touchStartY, setTouchStartY] = useState<number | null>(null);
   const [plannerHeight, setPlannerHeight] = useState(62);
+  const closeMenu = useCallback(() => {
+    setIsMenuOpen(false);
+    menuTriggerRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!showAuthModal) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowAuthModal(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [showAuthModal]);
 
   useEffect(() => {
     if (!isMenuOpen) return;
+    document.getElementById('app-navigation-drawer')?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setIsMenuOpen(false);
-        menuTriggerRef.current?.focus();
+        closeMenu();
       }
       if (event.key !== 'Tab') return;
       const drawer = document.getElementById('app-navigation-drawer');
@@ -92,7 +105,7 @@ function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isMenuOpen]);
+  }, [isMenuOpen, closeMenu]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -233,10 +246,11 @@ function App() {
 
       {/* ── Auth Modal overlay ──────────────────────────────── */}
       {showAuthModal && (
-        <div className="absolute inset-0 z-[2000] flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="relative">
+        <div className="fixed inset-0 z-[2000] flex items-center justify-center overflow-y-auto p-4 bg-black/60 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAuthModal(false); }}>
+          <div role="dialog" aria-modal="true" aria-label={showLogin ? 'Sign in' : 'Create account'} className="relative max-h-full max-w-full overflow-y-auto">
             <button
               onClick={() => setShowAuthModal(false)}
+              aria-label="Close sign in dialog"
               className="absolute -top-3 -right-3 z-10 w-8 h-8 bg-slate-800 hover:bg-slate-700 border border-white/10 rounded-full flex items-center justify-center text-white/70 hover:text-white transition-all"
             >
               <X className="w-4 h-4" />
@@ -332,7 +346,7 @@ function App() {
 
       {/* ── Floating Route Planner (Overlay / Mobile Bottom Sheet) ── */}
       {!sharedTripToken && (
-        <div style={!isMobileCollapsed && !isMobileFocused ? { height: `min(${plannerHeight}dvh, 85dvh)` } : undefined} className={`absolute z-[1000] bottom-0 left-0 w-full md:w-[420px] md:top-4 md:left-4 md:bottom-auto flex flex-col md:rounded-3xl rounded-t-[24px] shadow-[0_-8px_32px_rgba(0,0,0,0.18)] md:shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:md:shadow-[0_8px_30px_rgba(0,0,0,0.3)] bg-white dark:bg-[#1e2532] border-t md:border border-slate-200/80 dark:border-white/5 transition-all duration-300 ease-out pointer-events-auto overflow-hidden ${
+        <div style={{ '--planner-height': `${plannerHeight}dvh` } as React.CSSProperties} className={`absolute z-[1000] bottom-0 left-0 w-full h-[var(--planner-height)] md:h-auto md:w-[420px] md:top-4 md:left-4 md:bottom-auto flex flex-col md:rounded-3xl rounded-t-[24px] shadow-[0_-8px_32px_rgba(0,0,0,0.18)] md:shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:md:shadow-[0_8px_30px_rgba(0,0,0,0.3)] bg-white dark:bg-[#1e2532] border-t md:border border-slate-200/80 dark:border-white/5 transition-all duration-300 ease-out pointer-events-auto overflow-hidden ${
           isMobileFocused
             ? 'fixed inset-0 h-full max-h-full rounded-none z-[3000]'
             : isMobileCollapsed
@@ -382,6 +396,14 @@ function App() {
               </span>
             </div>
           )}
+          {!isMobileCollapsed && (
+            <label className="mt-1 flex w-full items-center gap-2 px-4 text-[10px] font-semibold text-slate-400" onClick={(event) => event.stopPropagation()}>
+              <span className="sr-only">Planner panel height</span>
+              <span>Map</span>
+              <input aria-label="Adjust planner panel height" type="range" min="45" max="82" step="1" value={plannerHeight} onChange={(event) => setPlannerHeight(Number(event.target.value))} className="h-5 min-w-0 flex-1 accent-[#042A2B] dark:accent-[#FF6B6B]" />
+              <span>Planner</span>
+            </label>
+          )}
         </div>
 
         {/* Inner scroll container — all the actual content lives here */}
@@ -421,24 +443,25 @@ function App() {
           <div className="flex items-center gap-1 md:gap-1.5 shrink-0">
 
             <Button
-              ref={menuTriggerRef}
               variant="ghost"
               size="icon"
               onClick={toggleTheme}
-              className="text-evergreen dark:text-porcelain hover:bg-slate-100 dark:hover:bg-white/10 h-7 w-7 md:h-8 md:w-8 rounded-full transition-colors shrink-0"
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+              className="text-evergreen dark:text-porcelain hover:bg-slate-100 dark:hover:bg-white/10 h-10 w-10 md:h-8 md:w-8 rounded-full transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-evergreen dark:focus-visible:ring-grapefruit"
             >
               {theme === 'dark' ? <Sun className="w-3.5 h-3.5 md:w-4 md:h-4" /> : <Moon className="w-3.5 h-3.5 md:w-4 md:h-4" />}
             </Button>
             
             {/* Hamburger Menu Toggle */}
             <Button
+              ref={menuTriggerRef}
               variant="ghost"
               size="icon"
               onClick={() => setIsMenuOpen((open) => !open)}
               aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={isMenuOpen}
               aria-controls="app-navigation-drawer"
-              className="text-evergreen dark:text-porcelain hover:bg-slate-100 dark:hover:bg-white/10 h-7 w-7 md:h-8 md:w-8 rounded-full transition-colors shrink-0"
+              className="text-evergreen dark:text-porcelain hover:bg-slate-100 dark:hover:bg-white/10 h-10 w-10 md:h-8 md:w-8 rounded-full transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-evergreen dark:focus-visible:ring-grapefruit"
             >
               <Menu className="w-4 h-4 md:w-5 md:h-5" />
             </Button>
@@ -523,7 +546,7 @@ function App() {
       <div 
         aria-hidden={!isMenuOpen}
         className={`fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[4000] transition-opacity duration-300 ${isMenuOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-        onClick={() => setIsMenuOpen(false)}
+        onClick={closeMenu}
       />
       
       {/* Drawer */}
@@ -532,7 +555,7 @@ function App() {
       `}>
         <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800 shrink-0">
           <span className="font-bold text-slate-800 dark:text-porcelain text-[16px]">Menu</span>
-          <button onClick={() => setIsMenuOpen(false)} aria-label="Close navigation menu" className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-full transition-colors">
+          <button onClick={closeMenu} aria-label="Close navigation menu" className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-full transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
