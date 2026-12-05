@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   BedDouble,
@@ -162,7 +163,7 @@ export const TripPlannerPanel = ({ waypoints, costing, startDate }: TripPlannerP
         </span>
       </button>
 
-      {open && (
+      {open && createPortal(
         <div className="fixed inset-0 z-[4000] flex items-stretch justify-center bg-slate-950/60 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] backdrop-blur-sm sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget && !loading) setOpen(false); }}>
           <section id="trip-planner-dialog" role="dialog" aria-modal="true" aria-labelledby="trip-planner-title" tabIndex={-1} className="flex h-full max-h-[100dvh] w-full max-w-5xl flex-col overflow-hidden bg-slate-50 shadow-2xl dark:bg-slate-950 sm:h-auto sm:max-h-[92dvh] sm:rounded-3xl">
             <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:px-7 sm:py-5">
@@ -268,7 +269,8 @@ export const TripPlannerPanel = ({ waypoints, costing, startDate }: TripPlannerP
               )}
             </footer>
           </section>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Calendar, AlertCircle, X, RefreshCw } from 'lucide-react';
 import { Button } from '../ui/button';
 
@@ -48,7 +49,7 @@ export const DatePropagationModal: React.FC<DatePropagationModalProps> = ({
   const hasSubsequent = stopIndex < totalStops - 1;
   const subsequentRange = hasSubsequent ? `Stops ${stopNumber + 1} to ${totalStops}` : '';
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div id="date-propagation-dialog" role="dialog" aria-modal="true" aria-label="Update trip dates" tabIndex={-1} className="relative w-full max-w-md bg-white dark:bg-[#0f172a] rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
         {/* Modal Header */}
@@ -135,6 +136,7 @@ export const DatePropagationModal: React.FC<DatePropagationModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

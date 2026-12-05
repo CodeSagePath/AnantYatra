@@ -22,7 +22,7 @@ const AdminDashboardModal = lazy(() => import('./components/admin/AdminDashboard
 const SettingsModal = lazy(() => import('./components/settings/SettingsModal').then((module) => ({ default: module.SettingsModal })));
 
 function App() {
-  const { isAuthenticated, user, logout, autoCheckinEnabled } = useAuthStore();
+  const { isAuthenticated, user, logout, autoCheckinEnabled, showAuthModal, setShowAuthModal } = useAuthStore();
   const {
     slots,
     waypoints,
@@ -50,7 +50,6 @@ function App() {
 
   const { theme, toggleTheme } = useThemeStore();
 
-  const [showAuthModal, setShowAuthModal] = useState(false);
   const [showLogin, setShowLogin] = useState(true);
   const [showCheckinModal, setShowCheckinModal] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
@@ -94,11 +93,14 @@ function App() {
   useEffect(() => {
     if (!showAuthModal) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setShowAuthModal(false);
+      if (event.key === 'Escape') {
+        setShowAuthModal(false);
+        setShowLogin(true);
+      }
     };
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [showAuthModal]);
+  }, [showAuthModal, setShowAuthModal]);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(min-width: 768px)');
@@ -188,7 +190,7 @@ function App() {
     };
     window.addEventListener('auth:unauthorized', handleUnauthorized);
     return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
-  }, [logout]);
+  }, [logout, setShowAuthModal]);
 
   // Handle shared check-in URL query parameter (?checkin=<shareToken>)
   useEffect(() => {
@@ -271,23 +273,46 @@ function App() {
 
       {/* ── Auth Modal overlay ──────────────────────────────── */}
       {showAuthModal && (
-        <div className="fixed inset-0 z-[2000] flex items-center justify-center overflow-y-auto p-4 bg-black/60 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAuthModal(false); }}>
-          <div role="dialog" aria-modal="true" aria-label={showLogin ? 'Sign in' : 'Create account'} className="relative max-h-full max-w-full overflow-y-auto">
+        <div
+          className="fixed inset-0 z-[4500] flex items-center justify-center overflow-y-auto p-4 bg-black/60 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setShowAuthModal(false);
+              setShowLogin(true);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={showLogin ? 'Sign in' : 'Create account'}
+            className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl shadow-2xl"
+          >
             <button
-              onClick={() => setShowAuthModal(false)}
+              type="button"
+              onClick={() => {
+                setShowAuthModal(false);
+                setShowLogin(true);
+              }}
               aria-label="Close sign in dialog"
-              className="absolute -top-3 -right-3 z-10 w-8 h-8 bg-slate-800 hover:bg-slate-700 border border-white/10 rounded-full flex items-center justify-center text-white/70 hover:text-white transition-all"
+              className="absolute top-4 right-4 z-10 w-8 h-8 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-white/10 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-700 dark:text-white/70 dark:hover:text-white transition-all"
             >
               <X className="w-4 h-4" />
             </button>
             {showLogin ? (
               <LoginForm
-                onSuccess={() => setShowAuthModal(false)}
+                onSuccess={() => {
+                  setShowAuthModal(false);
+                  setShowLogin(true);
+                }}
                 onToggleForm={() => setShowLogin(false)}
               />
             ) : (
               <RegisterForm
-                onSuccess={() => setShowAuthModal(false)}
+                onSuccess={() => {
+                  setShowAuthModal(false);
+                  setShowLogin(true);
+                }}
                 onToggleForm={() => setShowLogin(true)}
               />
             )}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Download, Table, Sparkles, Map, Loader2, MapPin } from 'lucide-react';
 import type { Waypoint, Route, Checkin } from '../../types';
 import { exportToPDF, exportToSVG, exportDayToDayPDF, exportDayToDaySVG, exportStateWiseSVG, exportStateWisePDF } from '../../utils/exportUtils';
@@ -139,7 +140,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     exportCheckins
   ));
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
       <div className="relative w-full max-w-md bg-white dark:bg-[#0f172a] rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
@@ -164,7 +165,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-4">
+        <div className="p-6 space-y-4 overflow-y-auto">
           {checkins.length > 0 && (
             <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-between">
               <div className="flex items-center gap-2 text-[12px] font-medium text-emerald-800 dark:text-emerald-300">
@@ -348,6 +349,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
