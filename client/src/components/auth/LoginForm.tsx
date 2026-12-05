@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
-import { Eye, EyeOff, Map } from 'lucide-react';
+import { Compass, Eye, EyeOff } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
@@ -25,51 +25,47 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToggleForm })
   };
 
   return (
-    <div className="w-full max-w-md p-8 rounded-3xl bg-white dark:bg-midnight-2 border border-slate-200 dark:border-white/10 shadow-2xl">
-      <div className="flex flex-col items-center mb-8">
-        <div className="p-3 bg-evergreen/10 dark:bg-grapefruit/10 rounded-xl mb-4">
-          <Map className="w-8 h-8 text-evergreen dark:text-grapefruit" />
+    <div className="w-full p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#1e2532] border border-slate-200/80 dark:border-white/10">
+      <div className="flex flex-col items-center mb-6 text-center">
+        <div className="p-3 bg-evergreen/10 dark:bg-grapefruit/10 rounded-2xl mb-3">
+          <Compass className="w-7 h-7 text-evergreen dark:text-grapefruit" />
         </div>
-        <h2 className="text-2xl font-extrabold text-slate-900 dark:text-porcelain tracking-tight">Welcome to AnantYatra</h2>
-        <p className="text-slate-500 dark:text-slate-400 mt-2 text-sm font-medium">Sign in to plan infinite journeys</p>
+        <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-porcelain tracking-tight">Sign in to AnantYatra</h2>
+        <p className="text-slate-500 dark:text-slate-400 mt-1.5 text-sm font-medium">Save routes, sync check-ins, and share trips</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="space-y-2">
-          <Label className="text-slate-700 dark:text-slate-300 font-semibold">Email Address</Label>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="login-email" className="text-slate-700 dark:text-slate-300 font-semibold">Email Address</Label>
           <Input
+            id="login-email"
             type="email"
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="bg-slate-50 border-slate-200 text-slate-900 dark:bg-white/5 dark:border-white/10 dark:text-porcelain placeholder:text-slate-400 dark:placeholder:text-slate-500 h-11"
+            className="bg-slate-50 border-slate-200 text-slate-900 dark:bg-white/5 dark:border-white/10 dark:text-porcelain placeholder:text-slate-400 dark:placeholder:text-slate-500 h-11 rounded-xl focus-visible:ring-evergreen dark:focus-visible:ring-grapefruit"
             placeholder="you@example.com"
             required
           />
         </div>
 
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <Label className="text-slate-700 dark:text-slate-300 font-semibold">Password</Label>
-            <button
-              type="button"
-              onClick={() => alert("Password reset functionality will be sent to your email. (Dummy)")}
-              className="text-xs font-semibold text-evergreen hover:text-evergreen/80 dark:text-grapefruit dark:hover:text-grapefruit/80"
-            >
-              Forgot Password?
-            </button>
-          </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="login-password" className="text-slate-700 dark:text-slate-300 font-semibold">Password</Label>
           <div className="relative">
             <Input
-              type={showPassword ? "text" : "password"}
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="bg-slate-50 border-slate-200 text-slate-900 dark:bg-white/5 dark:border-white/10 dark:text-porcelain placeholder:text-slate-400 dark:placeholder:text-slate-500 h-11 pr-10"
-              placeholder="••••••••"
+              className="bg-slate-50 border-slate-200 text-slate-900 dark:bg-white/5 dark:border-white/10 dark:text-porcelain placeholder:text-slate-400 dark:placeholder:text-slate-500 h-11 pr-10 rounded-xl focus-visible:ring-evergreen dark:focus-visible:ring-grapefruit"
+              placeholder="Enter your password"
               required
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -78,7 +74,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToggleForm })
         </div>
 
         {error && (
-          <div className="p-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 rounded-xl">
+          <div role="alert" className="p-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 rounded-xl">
             <p className="text-xs text-red-600 dark:text-red-400 text-center font-bold">{error}</p>
           </div>
         )}
@@ -100,8 +96,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToggleForm })
       </form>
 
       <p className="mt-6 text-center text-xs font-medium text-slate-500 dark:text-slate-400">
-        Don't have an account?{' '}
-        <button onClick={onToggleForm} className="font-bold text-evergreen dark:text-grapefruit hover:underline transition-colors">
+        Don&apos;t have an account?{' '}
+        <button type="button" onClick={onToggleForm} className="font-bold text-evergreen dark:text-grapefruit hover:underline transition-colors">
           Create one now
         </button>
       </p>

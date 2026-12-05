@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Plus, RefreshCw, BookmarkCheck, MapPin, Calendar, Loader2 } from 'lucide-react';
 import type { Route, Waypoint } from '../../types';
 
@@ -67,7 +68,7 @@ export const SaveModal: React.FC<SaveModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
       <div className="relative w-full max-w-md bg-white dark:bg-[#0f172a] rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
@@ -281,6 +282,7 @@ export const SaveModal: React.FC<SaveModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
