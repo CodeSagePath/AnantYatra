@@ -66,13 +66,24 @@ function App() {
   const [sharedRouteData, setSharedRouteData] = useState<Route | null>(null);
   const [isMobileCollapsed, setIsMobileCollapsed] = useState(false);
   const [isMobileFocused, setIsMobileFocused] = useState(false);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const [isLeftModalOpen, setIsLeftModalOpen] = useState(false);
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true
+  );
+  const collapsedMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const expandedMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const accountMenuContainerRef = useRef<HTMLDivElement>(null);
   const [touchStartY, setTouchStartY] = useState<number | null>(null);
   const [plannerHeight, setPlannerHeight] = useState(62);
-  const closeMenu = useCallback(() => {
-    setIsMenuOpen(false);
-    menuTriggerRef.current?.focus();
+  const openLeftModal = useCallback(() => {
+    setIsLeftModalOpen(true);
+    window.setTimeout(() => expandedMenuButtonRef.current?.focus(), 50);
+  }, []);
+  const collapseLeftModal = useCallback(() => {
+    setIsLeftModalOpen(false);
+    setIsAccountMenuOpen(false);
+    window.setTimeout(() => collapsedMenuButtonRef.current?.focus(), 50);
   }, []);
 
   useEffect(() => {
@@ -90,29 +101,31 @@ function App() {
   }, [showAuthModal]);
 
   useEffect(() => {
-    if (!isMenuOpen) return;
-    document.getElementById('app-navigation-drawer')?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        closeMenu();
-      }
-      if (event.key !== 'Tab') return;
-      const drawer = document.getElementById('app-navigation-drawer');
-      const focusable = drawer?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), [tabindex]:not([tabindex="-1"])');
-      if (!focusable?.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
+    const mediaQuery = window.matchMedia('(min-width: 768px)');
+    const updateMatch = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
+    mediaQuery.addEventListener('change', updateMatch);
+    return () => mediaQuery.removeEventListener('change', updateMatch);
+  }, []);
+
+  useEffect(() => {
+    if (!isAccountMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!accountMenuContainerRef.current?.contains(event.target as Node)) {
+        setIsAccountMenuOpen(false);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isMenuOpen, closeMenu]);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsAccountMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isAccountMenuOpen]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -338,17 +351,43 @@ function App() {
             </button>
           </div>
         )}
+        {/* Desktop Floating Hamburger Button (Opens left-side modal when collapsed) */}
+        {!sharedTripToken && !isLeftModalOpen && (
+          <button
+            ref={collapsedMenuButtonRef}
+            type="button"
+            onClick={openLeftModal}
+            aria-label="Open route planner"
+            aria-expanded={false}
+            aria-controls="left-planner-modal"
+            title="Open Route Planner"
+            className="hidden md:flex fixed top-4 left-4 z-[1000] w-11 h-11 items-center justify-center rounded-2xl bg-white/95 dark:bg-[#1e2532]/95 text-evergreen dark:text-porcelain shadow-[0_6px_24px_rgba(0,0,0,0.16)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.4)] border border-slate-200/80 dark:border-white/10 backdrop-blur-md hover:bg-white dark:hover:bg-[#262f40] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
-      {/* ── Floating Route Planner (Overlay / Mobile Bottom Sheet) ── */}
+      {/* ── Left-Side Route Planner Modal (Desktop Drawer / Mobile Bottom Sheet) ── */}
       {!sharedTripToken && (
-        <div style={{ '--planner-height': `${plannerHeight}dvh` } as React.CSSProperties} className={`absolute z-[1000] bottom-0 left-0 w-full h-[var(--planner-height)] md:h-auto md:w-[420px] md:top-4 md:left-4 md:bottom-auto flex flex-col md:rounded-3xl rounded-t-[24px] shadow-[0_-8px_32px_rgba(0,0,0,0.18)] md:shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:md:shadow-[0_8px_30px_rgba(0,0,0,0.3)] bg-white dark:bg-[#1e2532] border-t md:border border-slate-200/80 dark:border-white/5 transition-all duration-300 ease-out pointer-events-auto overflow-hidden ${
-          isMobileFocused
-            ? 'fixed inset-0 h-full max-h-full rounded-none z-[3000]'
-            : isMobileCollapsed
-            ? 'h-[auto] min-h-[64px] pb-[max(0.5rem,env(safe-area-inset-bottom))]'
-            : 'max-h-[85vh] md:max-h-[calc(100vh-2rem)]'
-        }`}>
+        <div
+          id="left-planner-modal"
+          role={isDesktop ? 'dialog' : undefined}
+          aria-modal={isDesktop ? false : undefined}
+          aria-label={isDesktop ? 'Route planner panel' : undefined}
+          aria-hidden={isDesktop ? !isLeftModalOpen : undefined}
+          inert={isDesktop && !isLeftModalOpen ? true : undefined}
+          style={{ '--planner-height': `${plannerHeight}dvh` } as React.CSSProperties}
+          className={`fixed z-[1000] bottom-0 left-0 w-full h-[var(--planner-height)] md:w-[420px] md:max-w-[92vw] md:top-0 md:bottom-0 md:left-0 md:h-full md:max-h-screen md:min-h-0 md:pb-0 flex flex-col md:rounded-none rounded-t-[24px] shadow-[0_-8px_32px_rgba(0,0,0,0.18)] md:shadow-[8px_0_32px_rgba(0,0,0,0.22)] dark:md:shadow-[8px_0_36px_rgba(0,0,0,0.45)] bg-white dark:bg-[#1e2532] border-t md:border-t-0 md:border-r border-slate-200/80 dark:border-white/10 transition-all duration-300 ease-out pointer-events-auto overflow-hidden ${
+            isLeftModalOpen ? 'md:translate-x-0' : 'md:-translate-x-full md:pointer-events-none'
+          } ${
+            isMobileFocused
+              ? 'max-md:inset-0 max-md:h-full max-md:max-h-full max-md:rounded-none max-md:z-[3000]'
+              : isMobileCollapsed
+              ? 'h-[auto] min-h-[64px] pb-[max(0.5rem,env(safe-area-inset-bottom))]'
+              : 'max-h-[85vh] md:max-h-screen'
+          }`}
+        >
 
         {/* Mobile Handle + Collapsed/Expanded Info + Touch Swipe Handle */}
         <div
@@ -403,7 +442,7 @@ function App() {
         </div>
 
         {/* Inner scroll container — all the actual content lives here */}
-        <div className="flex flex-col flex-1 min-h-0 px-4 pb-4 pt-3 md:px-5 md:pb-5 md:pt-4 gap-2.5 overflow-y-auto md:overflow-hidden custom-scrollbar">
+        <div className="flex flex-col flex-1 min-h-0 px-4 pb-4 pt-3 md:px-4 md:pb-5 md:pt-4 gap-2.5 overflow-y-auto md:overflow-hidden custom-scrollbar">
 
         {/* Mobile Full Screen Top Bar (Google Maps style when focused) */}
         {isMobileFocused && (
@@ -429,6 +468,21 @@ function App() {
         {!isMobileFocused && (
         <div className="flex items-center justify-between shrink-0 mb-2">
           <div className="flex items-center gap-2.5 shrink-0">
+            {/* Desktop Hamburger Collapse Button */}
+            <Button
+              ref={expandedMenuButtonRef}
+              variant="ghost"
+              size="icon"
+              onClick={collapseLeftModal}
+              aria-label="Collapse route planner"
+              aria-expanded={isLeftModalOpen}
+              aria-controls="left-planner-modal"
+              title="Collapse Route Planner"
+              className="hidden md:inline-flex text-evergreen dark:text-porcelain hover:bg-slate-100 dark:hover:bg-white/10 h-11 w-11 rounded-2xl transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-evergreen dark:focus-visible:ring-grapefruit"
+            >
+              <Menu className="w-5 h-5" />
+            </Button>
+
             <Compass className="w-5 h-5 md:w-6 md:h-6 text-evergreen dark:text-grapefruit shrink-0" />
             <div className="flex flex-col justify-center">
               <h1 className="text-evergreen dark:text-porcelain font-extrabold tracking-tight text-sm md:text-[16px] transition-colors leading-none">AnantYatra</h1>
@@ -443,24 +497,100 @@ function App() {
               size="icon"
               onClick={toggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-              className="text-evergreen dark:text-porcelain hover:bg-slate-100 dark:hover:bg-white/10 h-10 w-10 md:h-8 md:w-8 rounded-full transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-evergreen dark:focus-visible:ring-grapefruit"
+              className="text-evergreen dark:text-porcelain hover:bg-slate-100 dark:hover:bg-white/10 h-10 w-10 md:h-9 md:w-9 rounded-full transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-evergreen dark:focus-visible:ring-grapefruit"
             >
               {theme === 'dark' ? <Sun className="w-3.5 h-3.5 md:w-4 md:h-4" /> : <Moon className="w-3.5 h-3.5 md:w-4 md:h-4" />}
             </Button>
             
-            {/* Hamburger Menu Toggle */}
-            <Button
-              ref={menuTriggerRef}
-              variant="ghost"
-              size="icon"
-              onClick={() => setIsMenuOpen((open) => !open)}
-              aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              aria-expanded={isMenuOpen}
-              aria-controls="app-navigation-drawer"
-              className="text-evergreen dark:text-porcelain hover:bg-slate-100 dark:hover:bg-white/10 h-10 w-10 md:h-8 md:w-8 rounded-full transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-evergreen dark:focus-visible:ring-grapefruit"
-            >
-              <Menu className="w-4 h-4 md:w-5 md:h-5" />
-            </Button>
+            {/* Account & Navigation Menu */}
+            <div ref={accountMenuContainerRef} className="relative">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setIsAccountMenuOpen((open) => !open)}
+                aria-label={isAccountMenuOpen ? 'Close account menu' : 'Open account menu'}
+                aria-expanded={isAccountMenuOpen}
+                aria-haspopup="menu"
+                className="relative text-evergreen dark:text-porcelain hover:bg-slate-100 dark:hover:bg-white/10 h-10 w-10 md:h-9 md:w-9 rounded-full transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-evergreen dark:focus-visible:ring-grapefruit"
+              >
+                <UserCircle className="w-4 h-4 md:w-5 md:h-5" />
+                {isAuthenticated && (
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#1e2532]" />
+                )}
+              </Button>
+
+              {isAccountMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Account and tools"
+                  className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-white dark:bg-[#1e2532] shadow-[0_12px_36px_rgba(0,0,0,0.22)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.5)] border border-slate-200/80 dark:border-slate-700/70 p-2 z-[2100]"
+                >
+                  {isAuthenticated ? (
+                    <>
+                      <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl mb-1.5 border border-slate-100 dark:border-slate-700/50 flex items-center gap-2.5">
+                        <UserCircle className="w-7 h-7 text-evergreen dark:text-grapefruit shrink-0" />
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                            {user?.name || user?.email?.split('@')[0] || 'User'}
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{user?.email}</span>
+                        </div>
+                      </div>
+
+                      <button
+                        role="menuitem"
+                        onClick={() => { setIsAccountMenuOpen(false); setShowCheckinModal(true); }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 text-[13px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 rounded-xl transition-colors"
+                      >
+                        <Navigation className="w-4 h-4 text-evergreen dark:text-grapefruit" />
+                        Check In
+                      </button>
+
+                      {user?.role === 'ADMIN' && (
+                        <button
+                          role="menuitem"
+                          onClick={() => { setIsAccountMenuOpen(false); setShowAdminModal(true); }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 text-[13px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 rounded-xl transition-colors"
+                        >
+                          <Shield className="w-4 h-4 text-evergreen dark:text-grapefruit" />
+                          Admin Dashboard
+                        </button>
+                      )}
+
+                      <button
+                        role="menuitem"
+                        onClick={() => { setIsAccountMenuOpen(false); setShowSettingsModal(true); }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 text-[13px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 rounded-xl transition-colors"
+                      >
+                        <Settings className="w-4 h-4 text-evergreen dark:text-grapefruit" />
+                        Settings
+                      </button>
+
+                      <hr className="border-slate-100 dark:border-slate-800 my-1.5" />
+
+                      <button
+                        role="menuitem"
+                        onClick={() => { setIsAccountMenuOpen(false); logout(); }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 text-[13px] font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-colors"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        Logout
+                      </button>
+                    </>
+                  ) : (
+                    <div className="p-2 text-center">
+                      <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-3">Sign in to save trips and access settings.</p>
+                      <Button
+                        onClick={() => { setIsAccountMenuOpen(false); setShowAuthModal(true); }}
+                        className="w-full bg-evergreen hover:bg-evergreen/90 dark:bg-grapefruit dark:hover:bg-grapefruit/90 text-white rounded-xl h-10 text-xs font-bold shadow-md"
+                      >
+                        Sign In / Create Account
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
         )}
@@ -525,6 +655,7 @@ function App() {
               if (saved.costing) setCosting(saved.costing);
               if (saved.startDate) setStartDate(saved.startDate);
               if (saved.endDate) setEndDate(saved.endDate);
+              setIsLeftModalOpen(true);
             }
           }}
           onClose={() => {
@@ -537,89 +668,6 @@ function App() {
         />
       )}
 
-      {/* ── Slide-Out Menu Drawer ── */}
-      {/* Overlay */}
-      <div 
-        aria-hidden={!isMenuOpen}
-        className={`fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[4000] transition-opacity duration-300 ${isMenuOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-        onClick={closeMenu}
-      />
-      
-      {/* Drawer */}
-      <div id="app-navigation-drawer" role="dialog" aria-modal="true" aria-label="Navigation menu" aria-hidden={!isMenuOpen} inert={!isMenuOpen} className={`fixed top-0 bottom-0 left-0 w-[280px] max-w-[85vw] bg-white dark:bg-[#1e2532] shadow-[0_0_40px_rgba(0,0,0,0.3)] z-[4001] transition-transform duration-300 ease-out flex flex-col
-        ${isMenuOpen ? 'translate-x-0' : '-translate-x-full'}
-      `}>
-        <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800 shrink-0">
-          <span className="font-bold text-slate-800 dark:text-porcelain text-[16px]">Menu</span>
-          <button onClick={closeMenu} aria-label="Close navigation menu" className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-full transition-colors">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        
-        <div className="flex-1 overflow-y-auto p-4 space-y-2">
-          {isAuthenticated ? (
-            <>
-              {/* User Info */}
-              <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl mb-4 border border-slate-100 dark:border-slate-700/50 flex items-center gap-3">
-                <UserCircle className="w-8 h-8 text-evergreen dark:text-grapefruit shrink-0" />
-                <div className="flex flex-col min-w-0">
-                  <span className="text-[14px] font-bold text-slate-800 dark:text-slate-100 truncate">
-                    {user?.name || user?.email?.split('@')[0] || 'User'}
-                  </span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{user?.email}</span>
-                </div>
-              </div>
-
-              <button 
-                onClick={() => { setIsMenuOpen(false); setShowCheckinModal(true); }}
-                className="w-full flex items-center gap-3 px-4 py-3.5 text-[14px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 rounded-xl transition-colors"
-              >
-                <Navigation className="w-4 h-4 text-evergreen dark:text-grapefruit" />
-                Check In
-              </button>
-              
-              {user?.role === 'ADMIN' && (
-                <button 
-                  onClick={() => { setIsMenuOpen(false); setShowAdminModal(true); }}
-                  className="w-full flex items-center gap-3 px-4 py-3.5 text-[14px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 rounded-xl transition-colors"
-                >
-                  <Shield className="w-4 h-4 text-evergreen dark:text-grapefruit" />
-                  Admin Dashboard
-                </button>
-              )}
-
-              <button 
-                onClick={() => { setIsMenuOpen(false); setShowSettingsModal(true); }}
-                className="w-full flex items-center gap-3 px-4 py-3.5 text-[14px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 rounded-xl transition-colors"
-              >
-                <Settings className="w-4 h-4 text-evergreen dark:text-grapefruit" />
-                Settings
-              </button>
-              
-              <hr className="border-slate-100 dark:border-slate-800 my-4" />
-
-              <button 
-                onClick={() => { setIsMenuOpen(false); logout(); }}
-                className="w-full flex items-center gap-3 px-4 py-3.5 text-[14px] font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-colors"
-              >
-                <LogOut className="w-4 h-4" />
-                Logout
-              </button>
-            </>
-          ) : (
-            <div className="flex flex-col items-center justify-center pt-8 pb-4 text-center">
-              <UserCircle className="w-12 h-12 text-slate-300 dark:text-slate-600 mb-3" />
-              <p className="text-[13px] text-slate-500 dark:text-slate-400 mb-6">Sign in to save trips and access settings.</p>
-              <Button
-                onClick={() => { setIsMenuOpen(false); setShowAuthModal(true); }}
-                className="w-full bg-evergreen hover:bg-evergreen/90 dark:bg-grapefruit dark:hover:bg-grapefruit/90 text-white rounded-xl h-11 font-bold shadow-md"
-              >
-                Sign In / Create Account
-              </Button>
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   );
 }
