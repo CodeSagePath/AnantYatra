@@ -71,5 +71,27 @@ export default defineConfig({
       "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react-vendor',
+              test: /node_modules[\\/](react|react-dom|scheduler|zustand)[\\/]/,
+            },
+            {
+              name: 'map-vendor',
+              test: /node_modules[\\/](leaflet|react-leaflet)[\\/]/,
+            },
+            {
+              name: 'dnd-vendor',
+              test: /node_modules[\\/]@dnd-kit[\\/]/,
+            },
+          ],
+        },
+      },
+    },
+  },
 })
 

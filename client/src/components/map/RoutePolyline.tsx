@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { Polyline, useMap } from 'react-leaflet';
 
 interface RoutePolylineProps {
   encodedPolyline: string;
+  leftInsetPx?: number;
 }
 
 // Valhalla uses precision 6 (1e6) for encoding
@@ -40,8 +41,12 @@ function decodePolyline6(str: string): [number, number][] {
   return coordinates;
 }
 
-export const RoutePolyline: React.FC<RoutePolylineProps> = ({ encodedPolyline }) => {
+export const RoutePolyline: React.FC<RoutePolylineProps> = ({ encodedPolyline, leftInsetPx = 0 }) => {
   const map = useMap();
+  const leftInsetRef = useRef(leftInsetPx);
+  useEffect(() => {
+    leftInsetRef.current = leftInsetPx;
+  }, [leftInsetPx]);
 
   const decodedPositions = useMemo(
     () => encodedPolyline ? decodePolyline6(encodedPolyline) : [],
@@ -50,7 +55,10 @@ export const RoutePolyline: React.FC<RoutePolylineProps> = ({ encodedPolyline })
 
   useEffect(() => {
     if (decodedPositions.length > 0) {
-      map.fitBounds(decodedPositions, { padding: [50, 50] });
+      map.fitBounds(decodedPositions, {
+        paddingTopLeft: [leftInsetRef.current + 48, 50],
+        paddingBottomRight: [50, 50],
+      });
     }
   }, [decodedPositions, map]);
 

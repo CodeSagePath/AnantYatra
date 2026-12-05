@@ -36,10 +36,29 @@ export const useRoute = () => {
   // Derived valid waypoints
   const waypoints = useMemo(() => slots.map((s) => s.waypoint).filter(Boolean) as Waypoint[], [slots]);
 
-  // Persist draft route
+  // Persist draft route (debounced to avoid synchronous JSON serialization on rapid updates)
+  const latestSlotsRef = useRef(slots);
   useEffect(() => {
-    localStorage.setItem('anantyatra_current_draft_route', JSON.stringify(slots));
+    latestSlotsRef.current = slots;
   }, [slots]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      localStorage.setItem('anantyatra_current_draft_route', JSON.stringify(slots));
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [slots]);
+
+  useEffect(() => {
+    const flushDraft = () => {
+      localStorage.setItem('anantyatra_current_draft_route', JSON.stringify(latestSlotsRef.current));
+    };
+    window.addEventListener('pagehide', flushDraft);
+    return () => {
+      window.removeEventListener('pagehide', flushDraft);
+      flushDraft();
+    };
+  }, []);
 
   const addSlot = () => {
     setSlots((prev) => [...prev, { id: `slot-${Date.now()}`, waypoint: null }]);

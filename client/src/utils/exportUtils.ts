@@ -1,7 +1,17 @@
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import type { Waypoint, Checkin } from '../types';
-import IndiaMap from '@svg-maps/india';
+
+const loadPdfLibs = async () => {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+  return { jsPDF, autoTable };
+};
+
+const loadIndiaMap = async () => {
+  const { default: IndiaMap } = await import('@svg-maps/india');
+  return IndiaMap;
+};
 
 export interface GroupedExportCheckin {
   checkin: Checkin;
@@ -87,7 +97,7 @@ function decodePolyline(str: string, precision: number = 6): [number, number][] 
   return coordinates;
 }
 
-export const exportToPDF = (
+export const exportToPDF = async (
   _tripName: string,
   waypoints: Waypoint[],
   legDistances?: number[],
@@ -98,6 +108,7 @@ export const exportToPDF = (
   endDate?: string | null,
   checkins?: Checkin[]
 ) => {
+  const { jsPDF, autoTable } = await loadPdfLibs();
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -282,7 +293,7 @@ export const exportToPDF = (
   doc.save(filename);
 };
 
-export const exportToSVG = (
+export const exportToSVG = async (
   _tripName: string,
   waypoints: Waypoint[],
   _legDistances?: number[],
@@ -321,13 +332,16 @@ export const exportToSVG = (
 
   // Generate the India Map Base Layer
   let mapPathsSvg = '';
-  if (includeMapBackground && IndiaMap && IndiaMap.locations) {
-    mapPathsSvg = IndiaMap.locations
-      .map(
-        (loc: { id: string; path: string }) =>
-          `<path id="${loc.id}" d="${loc.path}" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />`
-      )
-      .join('\n      ');
+  if (includeMapBackground) {
+    const IndiaMap = await loadIndiaMap();
+    if (IndiaMap && IndiaMap.locations) {
+      mapPathsSvg = IndiaMap.locations
+        .map(
+          (loc: { id: string; path: string }) =>
+            `<path id="${loc.id}" d="${loc.path}" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />`
+        )
+        .join('\n      ');
+    }
   }
 
   // Generate Routes and Waypoints
@@ -612,13 +626,14 @@ function groupWaypointsByDay(waypoints: Waypoint[], legDistances?: number[], leg
   return days;
 }
 
-export const exportDayToDayPDF = (
+export const exportDayToDayPDF = async (
   _tripName: string,
   waypoints: Waypoint[],
   legDistances?: number[],
   legDurations?: number[],
   checkins?: Checkin[]
 ) => {
+  const { jsPDF, autoTable } = await loadPdfLibs();
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 
@@ -739,7 +754,7 @@ export const exportDayToDayPDF = (
   doc.save(filename);
 };
 
-export const exportDayToDaySVG = (
+export const exportDayToDaySVG = async (
   _tripName: string,
   waypoints: Waypoint[],
   _legDistances?: number[],
@@ -764,10 +779,13 @@ export const exportDayToDaySVG = (
   };
 
   let mapPathsSvg = '';
-  if (includeMapBackground && IndiaMap && IndiaMap.locations) {
-    mapPathsSvg = IndiaMap.locations.map((loc: { id: string; path: string }) =>
-      `<path id="${loc.id}" d="${loc.path}" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />`
-    ).join('\n      ');
+  if (includeMapBackground) {
+    const IndiaMap = await loadIndiaMap();
+    if (IndiaMap && IndiaMap.locations) {
+      mapPathsSvg = IndiaMap.locations.map((loc: { id: string; path: string }) =>
+        `<path id="${loc.id}" d="${loc.path}" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />`
+      ).join('\n      ');
+    }
   }
 
   let routeLinesSvg = '';
@@ -1122,11 +1140,12 @@ const generateStateSVGString = (stateName: string, statePath: string, waypoints:
 </svg>`;
 };
 
-export const exportStateWiseSVG = (
+export const exportStateWiseSVG = async (
   stateName: string,
   waypoints: Waypoint[],
   polyline?: string
 ) => {
+  const IndiaMap = await loadIndiaMap();
   if (!IndiaMap || !IndiaMap.locations) return;
   const stateLoc = IndiaMap.locations.find(l => l.name.toLowerCase() === stateName.toLowerCase());
   if (!stateLoc) return;
@@ -1138,11 +1157,12 @@ export const exportStateWiseSVG = (
   document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
 };
 
-export const exportStateWisePDF = (
+export const exportStateWisePDF = async (
   stateName: string,
   waypoints: Waypoint[],
   polyline?: string
 ) => {
+  const [IndiaMap, { jsPDF }] = await Promise.all([loadIndiaMap(), loadPdfLibs()]);
   if (!IndiaMap || !IndiaMap.locations) return;
   const stateLoc = IndiaMap.locations.find(l => l.name.toLowerCase() === stateName.toLowerCase());
   if (!stateLoc) return;
@@ -1151,39 +1171,46 @@ export const exportStateWisePDF = (
   const blob = new Blob([fullSvg], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   
-  const img = new Image();
-  img.onload = () => {
-    const canvas = document.createElement('canvas');
-    // High res canvas
-    canvas.width = 2000;
-    canvas.height = (img.height / img.width) * 2000;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      
-      const doc = new jsPDF({
-        orientation: canvas.width > canvas.height ? 'landscape' : 'portrait',
-        unit: 'mm',
-        format: 'a4',
-      });
-      
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const pageHeight = doc.internal.pageSize.getHeight();
-      
-      const ratio = Math.min(pageWidth / canvas.width, pageHeight / canvas.height);
-      const scaledWidth = canvas.width * ratio;
-      const scaledHeight = canvas.height * ratio;
-      
-      // Center image
-      const x = (pageWidth - scaledWidth) / 2;
-      const y = (pageHeight - scaledHeight) / 2;
-      
-      doc.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', x, y, scaledWidth, scaledHeight);
-      doc.save(`anantyatra-${stateName.replace(/\s+/g, '-').toLowerCase()}-map.pdf`);
-    }
-    URL.revokeObjectURL(url);
-  };
-  img.src = url;
+  await new Promise<void>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      // High res canvas
+      canvas.width = 2000;
+      canvas.height = (img.height / img.width) * 2000;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        
+        const doc = new jsPDF({
+          orientation: canvas.width > canvas.height ? 'landscape' : 'portrait',
+          unit: 'mm',
+          format: 'a4',
+        });
+        
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        
+        const ratio = Math.min(pageWidth / canvas.width, pageHeight / canvas.height);
+        const scaledWidth = canvas.width * ratio;
+        const scaledHeight = canvas.height * ratio;
+        
+        // Center image
+        const x = (pageWidth - scaledWidth) / 2;
+        const y = (pageHeight - scaledHeight) / 2;
+        
+        doc.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', x, y, scaledWidth, scaledHeight);
+        doc.save(`anantyatra-${stateName.replace(/\s+/g, '-').toLowerCase()}-map.pdf`);
+      }
+      URL.revokeObjectURL(url);
+      resolve();
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve();
+    };
+    img.src = url;
+  });
 };

@@ -1,7 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Loader2, MapPin, X, Circle, Clock, Calendar, Moon, StickyNote } from 'lucide-react';
+import { AxiosError } from 'axios';
 import { searchApi } from '../../api/endpoints';
 import type { SearchResult, Waypoint } from '../../types';
+
+const MAX_SEARCH_CACHE_ENTRIES = 50;
+const searchResultsCache = new Map<string, SearchResult[]>();
 
 interface WaypointInputProps {
   value: Waypoint | null;
@@ -48,28 +52,51 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
-  // Debounced search
+  // Debounced search with in-memory caching & stale-request cancellation
   useEffect(() => {
-    const fetchResults = async () => {
+    const trimmed = query.trim();
+    if (trimmed.length < 3 || query === value?.name) {
+      return;
+    }
+
+    const cacheKey = trimmed.toLowerCase();
+    const cached = searchResultsCache.get(cacheKey);
+    if (cached) {
+      const id = setTimeout(() => {
+        setIsTyping(false);
+        setLoading(false);
+        setResults(cached);
+        setIsOpen(true);
+      }, 0);
+      return () => clearTimeout(id);
+    }
+
+    const controller = new AbortController();
+    const id = setTimeout(async () => {
       setIsTyping(false);
-      if (query.length < 3 || query === value?.name) {
-        setResults([]);
-        if (query === value?.name && query.length > 0) setIsOpen(false);
-        return;
-      }
       setLoading(true);
       try {
-        const res = await searchApi.searchPlaces(query);
+        const res = await searchApi.searchPlaces(trimmed, controller.signal);
+        if (controller.signal.aborted) return;
+        if (searchResultsCache.size >= MAX_SEARCH_CACHE_ENTRIES) {
+          const oldestKey = searchResultsCache.keys().next().value;
+          if (oldestKey !== undefined) searchResultsCache.delete(oldestKey);
+        }
+        searchResultsCache.set(cacheKey, res.data);
         setResults(res.data);
         setIsOpen(true);
       } catch (err) {
+        if (controller.signal.aborted || (err instanceof AxiosError && err.code === 'ERR_CANCELED')) return;
         console.error('Search failed', err);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
+    }, 350);
+
+    return () => {
+      clearTimeout(id);
+      controller.abort();
     };
-    const id = setTimeout(fetchResults, 400);
-    return () => clearTimeout(id);
   }, [query, value]);
 
   // Close on outside click
@@ -186,7 +213,18 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
           <input
             type="text"
             value={query}
-            onChange={e => { setQuery(e.target.value); setIsTyping(true); }}
+            onChange={e => {
+              const nextQuery = e.target.value;
+              setQuery(nextQuery);
+              if (nextQuery.trim().length < 3 || nextQuery === value?.name) {
+                setIsTyping(false);
+                setLoading(false);
+                setResults([]);
+                if (nextQuery === value?.name && nextQuery.length > 0) setIsOpen(false);
+              } else {
+                setIsTyping(true);
+              }
+            }}
             onFocus={() => { 
               if (results.length > 0 || recentSearches.length > 0) setIsOpen(true);
               onFocus?.();

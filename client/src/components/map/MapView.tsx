@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { MapContainer, TileLayer, useMap, Marker, Popup, Tooltip, ZoomControl } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
@@ -64,11 +64,16 @@ interface MapViewProps {
   centerLocation?: [number, number] | null;
   startDate?: string | null;
   isCollapsed?: boolean;
+  leftInsetPx?: number;
   children?: React.ReactNode;
 }
 
-const MapUpdater = ({ waypoints, centerLocation, isCollapsed }: { waypoints: Waypoint[]; centerLocation?: [number, number] | null; isCollapsed?: boolean }) => {
+const MapUpdater = ({ waypoints, centerLocation, isCollapsed, leftInsetPx = 0 }: { waypoints: Waypoint[]; centerLocation?: [number, number] | null; isCollapsed?: boolean; leftInsetPx?: number }) => {
   const map = useMap();
+  const leftInsetRef = useRef(leftInsetPx);
+  useEffect(() => {
+    leftInsetRef.current = leftInsetPx;
+  }, [leftInsetPx]);
   const waypointCoordinates = waypoints.map((waypoint) => `${waypoint.lat},${waypoint.lon}`).join(';');
   const centerLat = centerLocation?.[0];
   const centerLon = centerLocation?.[1];
@@ -82,7 +87,11 @@ const MapUpdater = ({ waypoints, centerLocation, isCollapsed }: { waypoints: Way
     } else if (waypointCoordinates) {
       const points = waypointCoordinates.split(';').map((coordinate) => coordinate.split(',').map(Number) as [number, number]);
       const bounds = L.latLngBounds(points);
-      map.fitBounds(bounds, { padding: [60, 60], maxZoom: 14 });
+      map.fitBounds(bounds, {
+        paddingTopLeft: [leftInsetRef.current + 48, 50],
+        paddingBottomRight: [50, 50],
+        maxZoom: 14,
+      });
     }
 
     return () => clearTimeout(timer);
@@ -110,7 +119,7 @@ const MapInteractionMonitor = () => {
   return null;
 };
 
-export const MapView = ({ waypoints, checkins, centerLocation, startDate, isCollapsed, children }: MapViewProps) => {
+export const MapView = ({ waypoints, checkins, centerLocation, startDate, isCollapsed, leftInsetPx = 0, children }: MapViewProps) => {
   const accumulatedNightsByWaypoint = useMemo(
     () => getAccumulatedNightsByWaypoint(waypoints),
     [waypoints],
@@ -124,6 +133,7 @@ export const MapView = ({ waypoints, checkins, centerLocation, startDate, isColl
         style={{ height: '100%', width: '100%' }}
         zoomControl={false}
         minZoom={3}
+        preferCanvas
       >
         <ZoomControl position="topright" />
         <TileLayer
@@ -227,7 +237,7 @@ export const MapView = ({ waypoints, checkins, centerLocation, startDate, isColl
         {checkins && checkins.length > 0 && <CheckinTrail checkins={checkins} />}
         {children}
         <MapInteractionMonitor />
-        <MapUpdater waypoints={waypoints} centerLocation={centerLocation} isCollapsed={isCollapsed} />
+        <MapUpdater waypoints={waypoints} centerLocation={centerLocation} isCollapsed={isCollapsed} leftInsetPx={leftInsetPx} />
       </MapContainer>
     </div>
   );

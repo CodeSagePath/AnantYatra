@@ -306,11 +306,12 @@ function App() {
           startDate={sharedRouteData ? (sharedRouteData.startDate || null) : startDate}
           centerLocation={activeCheckin ? [activeCheckin.latitude, activeCheckin.longitude] : null}
           isCollapsed={isMobileCollapsed}
+          leftInsetPx={isDesktop ? (sharedTripToken ? 440 : isLeftModalOpen ? 420 : 0) : 0}
         >
           {sharedRouteData ? (
-            <RoutePolyline encodedPolyline={sharedRouteData.polyline} />
+            <RoutePolyline encodedPolyline={sharedRouteData.polyline} leftInsetPx={isDesktop ? 440 : 0} />
           ) : (
-            currentRoute && <RoutePolyline encodedPolyline={currentRoute.polyline} />
+            currentRoute && <RoutePolyline encodedPolyline={currentRoute.polyline} leftInsetPx={isDesktop && isLeftModalOpen ? 420 : 0} />
           )}
           {activeCheckin && (
             <CarMarker checkin={activeCheckin} />
@@ -351,20 +352,36 @@ function App() {
             </button>
           </div>
         )}
-        {/* Desktop Floating Hamburger Button (Opens left-side modal when collapsed) */}
+        {/* Desktop Floating Hamburger + Route Summary Pill (Opens left-side modal when collapsed) */}
         {!sharedTripToken && !isLeftModalOpen && (
-          <button
-            ref={collapsedMenuButtonRef}
-            type="button"
-            onClick={openLeftModal}
-            aria-label="Open route planner"
-            aria-expanded={false}
-            aria-controls="left-planner-modal"
-            title="Open Route Planner"
-            className="hidden md:flex fixed top-4 left-4 z-[1000] w-11 h-11 items-center justify-center rounded-2xl bg-white/95 dark:bg-[#1e2532]/95 text-evergreen dark:text-porcelain shadow-[0_6px_24px_rgba(0,0,0,0.16)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.4)] border border-slate-200/80 dark:border-white/10 backdrop-blur-md hover:bg-white dark:hover:bg-[#262f40] hover:scale-105 active:scale-95 transition-all cursor-pointer"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
+          <div className="hidden md:flex fixed top-4 left-4 z-[1000] items-center rounded-2xl bg-white/95 dark:bg-[#1e2532]/95 shadow-[0_6px_24px_rgba(0,0,0,0.16)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.4)] border border-slate-200/80 dark:border-white/10 backdrop-blur-md overflow-hidden">
+            <button
+              ref={collapsedMenuButtonRef}
+              type="button"
+              onClick={openLeftModal}
+              aria-label="Open route planner"
+              aria-expanded={false}
+              aria-controls="left-planner-modal"
+              title="Open Route Planner"
+              className="w-11 h-11 flex items-center justify-center text-evergreen dark:text-porcelain hover:bg-slate-100/80 dark:hover:bg-white/10 active:scale-95 transition-all cursor-pointer shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={openLeftModal}
+              className="h-11 pr-4 pl-2 flex items-center gap-2 border-l border-slate-200/70 dark:border-white/10 text-left hover:bg-slate-100/60 dark:hover:bg-white/5 transition-colors cursor-pointer max-w-[300px]"
+            >
+              <Compass className="w-4 h-4 text-evergreen dark:text-grapefruit shrink-0" />
+              <span className="text-xs font-bold text-slate-800 dark:text-porcelain truncate">
+                {currentRoute
+                  ? `${currentRoute.duration >= 60 ? `${Math.floor(currentRoute.duration / 60)}h ${Math.round(currentRoute.duration % 60)}m` : `${Math.round(currentRoute.duration)} min`} · ${currentRoute.distance.toFixed(1)} km`
+                  : waypoints.length > 0
+                  ? `${waypoints.length} ${waypoints.length === 1 ? 'stop' : 'stops'} planned`
+                  : 'Plan a trip · AnantYatra'}
+              </span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -442,7 +459,7 @@ function App() {
         </div>
 
         {/* Inner scroll container — all the actual content lives here */}
-        <div className="flex flex-col flex-1 min-h-0 px-4 pb-4 pt-3 md:px-4 md:pb-5 md:pt-4 gap-2.5 overflow-y-auto md:overflow-hidden custom-scrollbar">
+        <div className={`${isMobileCollapsed ? 'hidden md:flex' : 'flex'} flex-col flex-1 min-h-0 px-4 pb-4 pt-3 md:px-4 md:pb-5 md:pt-4 gap-2.5 overflow-y-auto md:overflow-hidden custom-scrollbar`}>
 
         {/* Mobile Full Screen Top Bar (Google Maps style when focused) */}
         {isMobileFocused && (
