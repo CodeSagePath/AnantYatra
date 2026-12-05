@@ -395,7 +395,7 @@ function App() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setIsMenuOpen(true)}
+              onClick={() => setIsMenuOpen((open) => !open)}
               className="text-evergreen dark:text-porcelain hover:bg-slate-100 dark:hover:bg-white/10 h-7 w-7 md:h-8 md:w-8 rounded-full transition-colors shrink-0"
             >
               <Menu className="w-4 h-4 md:w-5 md:h-5" />
@@ -479,14 +479,14 @@ function App() {
       {/* ── Slide-Out Menu Drawer ── */}
       {/* Overlay */}
       <div 
+        aria-hidden={!isMenuOpen}
         className={`fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[4000] transition-opacity duration-300 ${isMenuOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
         onClick={() => setIsMenuOpen(false)}
       />
       
       {/* Drawer */}
-      <div className={`fixed top-0 bottom-0 w-[280px] bg-white dark:bg-[#1e2532] shadow-[0_0_40px_rgba(0,0,0,0.3)] z-[4001] transition-transform duration-300 ease-out flex flex-col 
-        left-0 md:left-auto md:right-0
-        ${isMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-full'}
+      <div className={`fixed top-0 bottom-0 left-0 w-[280px] max-w-[85vw] bg-white dark:bg-[#1e2532] shadow-[0_0_40px_rgba(0,0,0,0.3)] z-[4001] transition-transform duration-300 ease-out flex flex-col
+        ${isMenuOpen ? 'translate-x-0' : '-translate-x-full'}
       `}>
         <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800 shrink-0">
           <span className="font-bold text-slate-800 dark:text-porcelain text-[16px]">Menu</span>
