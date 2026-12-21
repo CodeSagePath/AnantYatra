@@ -35,6 +35,7 @@ export const routeApi = {
   getSharedRoute: (shareToken: string) => apiClient.get<Route>(`/routes/share/${shareToken}`),
   updateShareSettings: (id: string, data: ShareSettingsInput) => apiClient.put<ShareSettings>(`/routes/${id}/share`, data),
   regenerateShareLink: (id: string) => apiClient.post<ShareSettings>(`/routes/${id}/share/regenerate`),
+  sendTripFeedback: (id: string, actual: string) => apiClient.post(`/routes/${id}/feedback`, { actual }),
 };
 
 export const checkinApi = {
