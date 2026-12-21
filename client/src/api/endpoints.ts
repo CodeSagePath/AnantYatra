@@ -51,3 +51,9 @@ export const coverageApi = {
   getCoverage: () => apiClient.get<Coverage>('/coverage'),
 };
 
+export const placeApi = {
+  list: () => apiClient.get<Array<SearchResult & { id: string }>>('/places'),
+  save: (place: SearchResult) => apiClient.post<SearchResult & { id: string }>('/places', place),
+  remove: (id: string) => apiClient.delete(`/places/${id}`),
+};
+

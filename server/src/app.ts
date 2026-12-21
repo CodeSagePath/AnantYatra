@@ -7,6 +7,7 @@ import checkinRoutes from './routes/checkin.routes.js';
 import dataRoutes from './routes/data.routes.js';
 import coverageRoutes from './routes/coverage.routes.js';
 import sharePreviewRoutes from './routes/share-preview.routes.js';
+import placeRoutes from './routes/place.routes.js';
 import { loggerMiddleware } from './middleware/logger.middleware.js';
 import { prisma } from './prisma.js';
 
@@ -34,6 +35,7 @@ export const createApp = () => {
   app.use('/api/routes', routeRoutes);
   app.use('/api/checkins', checkinRoutes);
   app.use('/api/share-preview', sharePreviewRoutes);
+  app.use('/api/places', placeRoutes);
 
   app.get('/api/health', async (_req, res) => {
     try {
