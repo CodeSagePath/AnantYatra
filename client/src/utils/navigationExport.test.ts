@@ -32,3 +32,4 @@ test('long tracks are thinned but keep the last point', () => {
   assert.ok(thinned.length <= 5001);
   assert.deepEqual(thinned[thinned.length - 1], [12_000, 12_000]);
 });
+

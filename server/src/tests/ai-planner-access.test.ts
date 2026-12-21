@@ -51,3 +51,4 @@ test('window parsing tolerates messy input and midnight', () => {
   assert.equal(isHourInWindow(12, night), false);
   assert.equal(parseHourWindow('banana'), undefined);
 });
+
