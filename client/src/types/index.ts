@@ -97,6 +97,9 @@ export interface SearchResult {
   display_name: string;
   lat: number;
   lon: number;
+  country?: string;
+  countryCode?: string;
+  type?: string;
 }
 
 export interface Checkin {

@@ -2,10 +2,19 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Loader2, MapPin, X, Circle, Clock, Calendar, Moon, StickyNote } from 'lucide-react';
 import { AxiosError } from 'axios';
 import { searchApi } from '../../api/endpoints';
+import { useMapViewStore } from '../../store/mapViewStore';
 import type { SearchResult, Waypoint } from '../../types';
 
 const MAX_SEARCH_CACHE_ENTRIES = 50;
 const searchResultsCache = new Map<string, SearchResult[]>();
+
+/** Same query in roughly the same area → same cache entry. */
+const toCoarseViewKey = ({ bbox, zoom }: { bbox?: string; zoom?: number }): string => {
+  const [west, south] = (bbox ?? '').split(',').map(Number);
+  return Number.isFinite(west) && Number.isFinite(south) && zoom
+    ? `${Math.round(zoom / 3)}:${Math.round(west)}:${Math.round(south)}`
+    : '';
+};
 
 interface WaypointInputProps {
   value: Waypoint | null;
@@ -61,7 +70,8 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
       return;
     }
 
-    const cacheKey = trimmed.toLowerCase();
+    const view = useMapViewStore.getState(); // read once; no re-render on every map move
+    const cacheKey = `${trimmed.toLowerCase()}|${toCoarseViewKey(view)}`;
     const cached = searchResultsCache.get(cacheKey);
     if (cached) {
       const id = setTimeout(() => {
@@ -78,7 +88,7 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
       setIsTyping(false);
       setLoading(true);
       try {
-        const res = await searchApi.searchPlaces(trimmed, controller.signal);
+        const res = await searchApi.searchPlaces(trimmed, controller.signal, { bbox: view.bbox, zoom: view.zoom });
         if (controller.signal.aborted) return;
         if (searchResultsCache.size >= MAX_SEARCH_CACHE_ENTRIES) {
           const oldestKey = searchResultsCache.keys().next().value;
@@ -93,7 +103,7 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
-    }, 700);
+    }, 400);
 
     return () => {
       clearTimeout(id);

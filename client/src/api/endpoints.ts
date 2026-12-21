@@ -7,8 +7,11 @@ export const authApi = {
 };
 
 export const searchApi = {
-  searchPlaces: (query: string, signal?: AbortSignal) =>
-    apiClient.get<SearchResult[]>(`/search?q=${encodeURIComponent(query)}`, { signal }),
+  searchPlaces: (query: string, signal?: AbortSignal, view: { bbox?: string; zoom?: number } = {}) =>
+    apiClient.get<SearchResult[]>('/search', {
+      params: { q: query, ...(view.bbox ? { bbox: view.bbox } : {}), ...(view.zoom ? { zoom: view.zoom } : {}) },
+      signal,
+    }),
   reverseGeocode: (lat: number, lon: number) => apiClient.get<{ name: string }>(`/search/reverse?lat=${lat}&lon=${lon}`),
   batchStates: (coordinates: { lat: number; lon: number }[]) => apiClient.post<Record<number, string>>('/search/states', { coordinates }),
 };
