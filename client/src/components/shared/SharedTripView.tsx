@@ -8,6 +8,7 @@ import { ConfirmDeleteModal } from '../waypoints/ConfirmDeleteModal';
 import { useAuthStore } from '../../store/authStore';
 import { useUnitsStore } from '../../store/unitsStore';
 import { formatDistance } from '../../utils/units';
+import { formatTripTime } from '../../utils/eta';
 
 interface SharedTripViewProps {
   shareToken: string;
@@ -143,9 +144,7 @@ export const SharedTripView: React.FC<SharedTripViewProps> = ({
   const isOwner = Boolean(currentUserId && route.userId && currentUserId === route.userId);
   const modeInfo = getModeLabel(route.costing);
   const ModeIcon = modeInfo.icon;
-  const hours = Math.floor((route.duration || 0) / 60);
-  const mins = Math.round((route.duration || 0) % 60);
-  const timeFormatted = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+  const timeFormatted = formatTripTime({ duration: route.duration || 0, eta: route.eta });
 
   const creatorName = route.user?.name || route.user?.email || 'AnantYatra Traveler';
 

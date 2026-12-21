@@ -59,7 +59,7 @@ test('saved trip keeps the chosen route options', async () => {
 test('request builder: avoids become costing_options, alternates only for 2 stops', () => {
   const options = readRouteOptions({ avoidTolls: 'yes', alternates: 2 });
   const twoStops = buildValhallaRequest(TWO_STOPS, 'auto', options) as Record<string, unknown>;
-  assert.deepEqual(twoStops.costing_options, { auto: { use_tolls: 0 } });
+  assert.deepEqual(twoStops.costing_options, { auto: { top_speed: 100, use_tolls: 0 } });
   assert.equal(twoStops.alternates, 2);
   const threeStops = buildValhallaRequest([...TWO_STOPS, TWO_STOPS[0]], 'bicycle', options) as Record<string, unknown>;
   assert.equal(threeStops.alternates, undefined);

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import polyline from '@mapbox/polyline';
+import { EtaEstimate, etaFor } from './eta.service.js';
 
 export class RoutingError extends Error {
   constructor(readonly code: string, readonly status: number, detail: string) {
@@ -68,6 +69,7 @@ export interface RouteGeometry {
   duration: number;       // minutes
   legDistances: number[];
   legDurations: number[];
+  eta?: EtaEstimate;
 }
 
 export interface RouteAlternative extends RouteGeometry {
@@ -82,6 +84,7 @@ export interface RouteResult {
   legDurations: number[]; // in minutes per leg
   alternatives?: RouteAlternative[];
   options?: RouteOptions;
+  eta?: EtaEstimate;
   mode?: 'car' | 'motorcycle' | 'bicycle';
   engine: { name: string; version: string };
   snapshotId: string;
@@ -162,9 +165,24 @@ const maxAlternates = (): number => {
   return Number.isInteger(configured) ? Math.min(2, Math.max(0, configured)) : 2;
 };
 
+// km/h. India-realistic caps (see feat-006 Why). Override with ROUTE_TOP_SPEEDS='{"auto":110}'.
+const DEFAULT_TOP_SPEEDS: Record<string, number> = { auto: 100, truck: 80, motorcycle: 80, motor_scooter: 60 };
+
+const topSpeedFor = (costing: string): Record<string, number> => {
+  let overrides: Record<string, unknown> = {};
+  try {
+    overrides = JSON.parse(process.env.ROUTE_TOP_SPEEDS ?? '{}');
+  } catch {
+    overrides = {};
+  }
+  const speed = Number(overrides?.[costing] ?? DEFAULT_TOP_SPEEDS[costing]);
+  return Number.isFinite(speed) && speed >= 10 && speed <= 252 ? { top_speed: Math.round(speed) } : {};
+};
+
 export const buildCostingOptions = (costing: string, options: RouteOptions): Record<string, Record<string, number>> => {
   const motorised = MOTORISED_COSTINGS.has(costing);
   const preferences = {
+    ...topSpeedFor(costing),
     ...(options.avoidFerries ? { use_ferry: AVOID } : {}),
     ...(motorised && options.avoidTolls ? { use_tolls: AVOID } : {}),
     ...(motorised && options.avoidHighways ? { use_highways: AVOID } : {}),
@@ -247,7 +265,11 @@ export const fetchValhallaRoute = async (
     throw new RoutingError('no_route', 422, 'Empty trip');
   }
 
-  const picked = pickChosenRoute(readAllRoutes(data), options.chosenAlternative);
+  const withEta = (geometry: RouteGeometry): RouteGeometry => ({
+    ...geometry,
+    eta: etaFor(geometry, costing, waypoints[0]),
+  });
+  const picked = pickChosenRoute(readAllRoutes(data).map(withEta), options.chosenAlternative);
   const route: Omit<RouteResult, 'plannerRoute'> = {
     ...picked.main,
     ...(picked.alternatives.length > 0 ? { alternatives: picked.alternatives } : {}),

@@ -30,6 +30,7 @@ const asAlternative = (route: Route): RouteAlternative => ({
   duration: route.duration,
   legDistances: route.legDistances ?? [],
   legDurations: route.legDurations ?? [],
+  eta: route.eta,
   choice: route.options?.chosenAlternative ?? 0,
 });
 

@@ -25,12 +25,21 @@ export interface RouteOptions {
 
 export type AvoidOptions = Pick<RouteOptions, 'avoidTolls' | 'avoidHighways' | 'avoidFerries'>;
 
+export interface EtaEstimate {
+  minutes: number;
+  minMinutes: number;
+  maxMinutes: number;
+  factor: number;
+  legMinutes: number[];
+}
+
 export interface RouteAlternative {
   polyline: string;
   distance: number;
   duration: number;
   legDistances: number[];
   legDurations: number[];
+  eta?: EtaEstimate;
   choice: number;
 }
 
@@ -43,6 +52,7 @@ export interface Route {
   duration: number;
   legDistances?: number[];
   legDurations?: number[];
+  eta?: EtaEstimate;
   alternatives?: RouteAlternative[];
   options?: RouteOptions;
   costing?: string;
