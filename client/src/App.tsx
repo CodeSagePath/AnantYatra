@@ -2,6 +2,8 @@ import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react'
 import { useAuthStore } from './store/authStore';
 import { useRoute } from './hooks/useRoute';
 import { useThemeStore } from './store/themeStore';
+import { useUnitsStore } from './store/unitsStore';
+import { formatDistanceExact } from './utils/units';
 import type { Checkin, Route } from './types';
 import { checkinApi } from './api/endpoints';
 import { reverseGeocodeClient } from './utils/location';
@@ -49,6 +51,7 @@ function App() {
   } = useRoute();
 
   const { theme, toggleTheme } = useThemeStore();
+  const unit = useUnitsStore((state) => state.unit);
 
   const [showLogin, setShowLogin] = useState(true);
   const [showCheckinModal, setShowCheckinModal] = useState(false);
@@ -391,7 +394,7 @@ function App() {
               <Compass className="w-4 h-4 text-evergreen dark:text-grapefruit shrink-0" />
               <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-100 truncate">
                 {currentRoute
-                  ? `${currentRoute.duration >= 60 ? `${Math.floor(currentRoute.duration / 60)}h ${Math.round(currentRoute.duration % 60)}m` : `${Math.round(currentRoute.duration)} min`} · ${currentRoute.distance.toFixed(1)} km`
+                  ? `${currentRoute.duration >= 60 ? `${Math.floor(currentRoute.duration / 60)}h ${Math.round(currentRoute.duration % 60)}m` : `${Math.round(currentRoute.duration)} min`} · ${formatDistanceExact(currentRoute.distance, unit)}`
                   : waypoints.length > 0
                   ? `${waypoints.length} ${waypoints.length === 1 ? 'stop' : 'stops'} planned`
                   : 'Plan a trip · AnantYatra'}
@@ -443,7 +446,7 @@ function App() {
               <Compass className="w-4 h-4 text-evergreen dark:text-grapefruit shrink-0" />
               <span className="text-xs font-bold text-slate-800 dark:text-porcelain truncate">
                 {currentRoute
-                  ? `${currentRoute.duration >= 60 ? `${Math.floor(currentRoute.duration / 60)}h ${Math.round(currentRoute.duration % 60)}m` : `${Math.round(currentRoute.duration)} min`} · ${currentRoute.distance.toFixed(1)} km`
+                  ? `${currentRoute.duration >= 60 ? `${Math.floor(currentRoute.duration / 60)}h ${Math.round(currentRoute.duration % 60)}m` : `${Math.round(currentRoute.duration)} min`} · ${formatDistanceExact(currentRoute.distance, unit)}`
                   : waypoints.length > 0
                   ? `${waypoints.length} ${waypoints.length === 1 ? 'stop' : 'stops'} planned`
                   : 'Plan a trip · AnantYatra'}
@@ -503,7 +506,7 @@ function App() {
                   <Compass className="w-4 h-4 text-evergreen dark:text-grapefruit shrink-0" />
                   <span className="text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate">
                     {currentRoute
-                      ? `${currentRoute.duration >= 60 ? `${Math.floor(currentRoute.duration / 60)}h ${Math.round(currentRoute.duration % 60)}m` : `${Math.round(currentRoute.duration)} min`} · ${currentRoute.distance.toFixed(1)} km`
+                      ? `${currentRoute.duration >= 60 ? `${Math.floor(currentRoute.duration / 60)}h ${Math.round(currentRoute.duration % 60)}m` : `${Math.round(currentRoute.duration)} min`} · ${formatDistanceExact(currentRoute.distance, unit)}`
                       : waypoints.length > 0
                       ? `${waypoints.length} ${waypoints.length === 1 ? 'stop' : 'stops'} planned`
                       : 'Route Planner'}

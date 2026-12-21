@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, TileLayer, useMap, Marker, Popup, Tooltip, ZoomControl } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
@@ -6,6 +6,11 @@ import type { Waypoint, Checkin } from '../../types';
 import { CheckinTrail } from './CheckinTrail';
 import { CoverageOverlay } from './CoverageOverlay';
 import { MapViewTracker } from './MapViewTracker';
+import { InitialView } from './InitialView';
+import { ViewMemory } from './ViewMemory';
+import { LocateButton } from './LocateButton';
+import { TILE_ATTRIBUTION, TILE_URL } from '../../config/map-tiles';
+import { INDIA_VIEW, readSavedView } from '../../utils/map-view-storage';
 import { isPerformanceProfilingEnabled } from '../../utils/performance';
 
 const apiBaseUrl = (
@@ -122,6 +127,9 @@ const MapInteractionMonitor = () => {
 };
 
 export const MapView = ({ waypoints, checkins, centerLocation, startDate, isCollapsed, leftInsetPx = 0, children }: MapViewProps) => {
+  const [savedView] = useState(readSavedView);
+  const startView = savedView ?? INDIA_VIEW;
+  const [skipInitialView] = useState(() => Boolean(savedView || centerLocation || waypoints.length > 0));
   const accumulatedNightsByWaypoint = useMemo(
     () => getAccumulatedNightsByWaypoint(waypoints),
     [waypoints],
@@ -130,8 +138,8 @@ export const MapView = ({ waypoints, checkins, centerLocation, startDate, isColl
   return (
     <div className="w-full h-full">
       <MapContainer
-        center={centerLocation || [20.5937, 78.9629]}
-        zoom={centerLocation ? 15 : 5}
+        center={centerLocation || [startView.lat, startView.lon]}
+        zoom={centerLocation ? 15 : startView.zoom}
         style={{ height: '100%', width: '100%' }}
         zoomControl={false}
         minZoom={3}
@@ -139,8 +147,8 @@ export const MapView = ({ waypoints, checkins, centerLocation, startDate, isColl
       >
         <ZoomControl position="topright" />
         <TileLayer
-          attribution={`&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="${osmDataOfferUrl}" target="_blank" rel="noreferrer">data licence</a>`}
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution={`${TILE_ATTRIBUTION} · <a href="${osmDataOfferUrl}" target="_blank" rel="noreferrer">data licence</a>`}
+          url={TILE_URL}
         />
         {waypoints.map((wp, i) => {
           const accumulatedNights = accumulatedNightsByWaypoint[i];
@@ -240,6 +248,9 @@ export const MapView = ({ waypoints, checkins, centerLocation, startDate, isColl
         <CoverageOverlay waypoints={waypoints} />
         {children}
         <MapInteractionMonitor />
+        <InitialView skip={skipInitialView} />
+        <ViewMemory />
+        <LocateButton />
         <MapUpdater waypoints={waypoints} centerLocation={centerLocation} isCollapsed={isCollapsed} leftInsetPx={leftInsetPx} />
         <MapViewTracker />
       </MapContainer>

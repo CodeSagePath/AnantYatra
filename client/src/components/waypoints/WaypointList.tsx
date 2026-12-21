@@ -5,6 +5,8 @@ import { Bookmark, Save, Trash2, Navigation, Plus, GripVertical, AlertTriangle, 
 import { Button } from '../ui/button';
 import { WaypointInput } from './WaypointInput';
 import { useAuthStore } from '../../store/authStore';
+import { useUnitsStore } from '../../store/unitsStore';
+import { formatDistance, formatDistanceExact } from '../../utils/units';
 import { routeApi } from '../../api/endpoints';
 import { SaveModal } from './SaveModal';
 import { TripScheduleBar } from './TripScheduleBar';
@@ -132,6 +134,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'planner' | 'saved'>('planner');
   const { isAuthenticated } = useAuthStore();
+  const unit = useUnitsStore((state) => state.unit);
   const [savedRoutes, setSavedRoutes] = useState<Route[]>([]);
   const [loadingSaved, setLoadingSaved] = useState(false);
   const [showSaveModal, setShowSaveModal] = useState(false);
@@ -697,7 +700,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                               if (legDist !== undefined && legDist !== null && legDist > 0) {
                                 return (
                                   <div className="relative z-10 flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-evergreen/10 dark:bg-grapefruit/10 text-evergreen dark:text-grapefruit border border-evergreen/20 dark:border-grapefruit/20">
-                                    <span>{legDist >= 10 ? Math.round(legDist) : legDist.toFixed(1)} km</span>
+                                    <span>{formatDistance(legDist, unit)}</span>
                                     {legDur ? <span className="opacity-75 font-normal">({Math.round(legDur)}m)</span> : null}
                                   </div>
                                 );
@@ -768,9 +771,9 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                   </p>
                   <p className="text-[12px] text-slate-500 dark:text-slate-400">
                     {loading ? (
-                      <span className="animate-pulse opacity-60 font-mono">--.- km</span>
+                      <span className="animate-pulse opacity-60 font-mono">{`--.- ${unit}`}</span>
                     ) : (
-                      `${currentRoute.distance.toFixed(1)} km`
+                      formatDistanceExact(currentRoute.distance, unit)
                     )}
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">{totalPlannedNights} planned {totalPlannedNights === 1 ? 'night' : 'nights'}</p>
@@ -917,7 +920,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                   <div className="flex items-center gap-3 text-[11px] text-slate-400">
                     <span>{stopCount} stops</span>
                     <span>•</span>
-                    <span>{saved.distance >= 10 ? Math.round(saved.distance) : saved.distance.toFixed(1)} km</span>
+                    <span>{formatDistance(saved.distance, unit)}</span>
                     <span>•</span>
                     <span>{createdDate}</span>
                   </div>

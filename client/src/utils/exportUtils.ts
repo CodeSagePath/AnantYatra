@@ -1,4 +1,6 @@
 import type { Waypoint, Checkin } from '../types';
+import { useUnitsStore } from '../store/unitsStore';
+import { formatDistance } from './units';
 
 const loadPdfLibs = async () => {
   const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
@@ -159,7 +161,7 @@ export const exportToPDF = async (
     let timeText = '—';
 
     if (!isFirst && legDist !== undefined && legDist !== null) {
-      distText = legDist >= 10 ? `${Math.round(legDist)} km` : `${legDist.toFixed(1)} km`;
+      distText = formatDistance(legDist, useUnitsStore.getState().unit);
     }
 
     if (!isFirst && legDur !== undefined && legDur !== null) {
@@ -174,9 +176,7 @@ export const exportToPDF = async (
   // Totals calculations
   const totalKmText =
     totalDistance !== undefined
-      ? totalDistance >= 10
-        ? `${Math.round(totalDistance)} km`
-        : `${totalDistance.toFixed(1)} km`
+      ? formatDistance(totalDistance, useUnitsStore.getState().unit)
       : '—';
 
   let totalTimeText = '—';
@@ -440,9 +440,7 @@ export const exportToSVG = async (
   // Footer totals
   const totalKm =
     totalDistance !== undefined
-      ? totalDistance >= 10
-        ? `${Math.round(totalDistance)} km`
-        : `${totalDistance.toFixed(1)} km`
+      ? formatDistance(totalDistance, useUnitsStore.getState().unit)
       : '—';
 
   let totalTime = '—';
@@ -672,7 +670,7 @@ export const exportDayToDayPDF = async (
       let distText = '—';
       let timeText = '—';
       if (stop.legDist !== undefined && stop.legDist !== null) {
-        distText = stop.legDist >= 10 ? `${Math.round(stop.legDist)} km` : `${stop.legDist.toFixed(1)} km`;
+        distText = formatDistance(stop.legDist, useUnitsStore.getState().unit);
       }
       if (stop.legDur !== undefined && stop.legDur !== null) {
         const h = Math.floor(stop.legDur / 60);
@@ -864,7 +862,7 @@ export const exportDayToDaySVG = async (
     waypointsSvg += `${pinSvg}\n${labelSvg}\n`;
   });
 
-  const totalKm = totalDistance !== undefined ? (totalDistance >= 10 ? `${Math.round(totalDistance)} km` : `${totalDistance.toFixed(1)} km`) : '—';
+  const totalKm = totalDistance !== undefined ? formatDistance(totalDistance, useUnitsStore.getState().unit) : '—';
   let totalTime = '—';
   if (totalDuration && totalDuration > 0) {
     const th = Math.floor(totalDuration / 60); const tm = Math.round(totalDuration % 60);
