@@ -1,0 +1,5 @@
+# Pinned Valhalla container image digest.
+# Replace <digest> with the exact RepoDigest on VPS1 before running builds/swaps:
+#   docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/gis-ops/docker-valhalla/valhalla:latest
+ghcr.io/gis-ops/docker-valhalla/valhalla@sha256:<digest>
+
