@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { AuthRequest } from '../middleware/auth.middleware.js';
 import { reverseGeocode } from '../services/search.service.js';
 import { locationLogger } from '../utils/logger.js';
+import { isValidCoordinate } from '../utils/route-input.js';
 
 const prisma = new PrismaClient();
 
@@ -10,14 +11,16 @@ export const createCheckin = async (req: AuthRequest, res: Response) => {
   try {
     const { latitude, longitude, address } = req.body;
     const userId = req.user!.id;
-    const userEmail = req.user!.email;
 
     if (latitude === undefined || longitude === undefined) {
       return res.status(400).json({ error: 'Latitude and longitude are required' });
     }
 
-    const latNum = parseFloat(latitude);
-    const lngNum = parseFloat(longitude);
+    const latNum = Number(latitude);
+    const lngNum = Number(longitude);
+    if (!isValidCoordinate(latNum, lngNum)) {
+      return res.status(400).json({ errorCode: 'invalid_coordinates' });
+    }
     const resolvedAddress = address || (await reverseGeocode(latNum, lngNum));
 
     const checkin = await prisma.checkin.create({
@@ -37,12 +40,8 @@ export const createCheckin = async (req: AuthRequest, res: Response) => {
       },
     });
 
-    // Log to the dedicated background location tracking file
-    locationLogger.info({
-      user: userEmail,
-      location: resolvedAddress || 'Unknown Place',
-      coords: `${latNum.toFixed(5)}, ${lngNum.toFixed(5)}`
-    });
+    // Log only non-PII check-in event metadata to location logs
+    locationLogger.info({ userId, checkinId: checkin.id });
 
     res.status(201).json(checkin);
   } catch (error: unknown) {

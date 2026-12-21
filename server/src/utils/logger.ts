@@ -180,10 +180,9 @@ const errorFileTransport = new DailyRotateFile({
 const locationFormat = winston.format.combine(
   winston.format.printf((info) => {
     const timestamp = toIST();
-    const user = info.user ?? 'Unknown';
-    const loc = info.location ?? 'Unknown Place';
-    const coords = info.coords ?? '';
-    return `[ ${timestamp} IST ] User: ${user} | Location: ${loc} | Coordinates: ${coords}`;
+    const userId = info.userId ?? 'unknown';
+    const checkinId = info.checkinId ?? 'unknown';
+    return `[ ${timestamp} IST ] userId=${userId} checkinId=${checkinId}`;
   })
 );
 
@@ -192,7 +191,7 @@ const locationFileTransport = new DailyRotateFile({
   datePattern: 'YYYY-MM-DD',
   zippedArchive: true,
   maxSize: '20m',
-  maxFiles: '30d', // Retain location logs for a bit longer (30 days)
+  maxFiles: '7d',
   format: locationFormat,
 });
 
