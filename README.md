@@ -188,9 +188,9 @@ For Linux VPS deployments (using PM2 and Nginx), helper scripts are provided in 
 
 ## What I'd Do Next
 
-- Expand coverage regions further as disk capacity allows, paired with monthly automated geofabrik rebuilds.
-- Collect real-world trip duration feedback (`feat-006` Part B) to refine regional ETA calibration factors.
-- Evaluate offline-friendly saved places (`feat-002` Part B) and verified AI trip planning (`feat-010`).
+- Publish a curated read-only sample trip (`VITE_DEMO_TRIP_URL`) on the sign-in form for one-click exploration without an account.
+- Expand routing coverage regions further as disk capacity allows alongside monthly Geofabrik rebuilds.
+- Collect real-world trip durations in production to calibrate regional ETA factors (`ETA_FACTORS`), and run the evaluation suite before opening AI trip planning (`feat-010`) beyond owner-only access.
 
 ---
 
