@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { checkinApi } from '../../api/endpoints';
+import { readApiError } from '../../api/errors';
 import type { Checkin } from '../../types';
 import { Car, Clock, MapPin, X, RefreshCw, ShieldAlert, Navigation } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -39,8 +40,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
       const response = await checkinApi.getAdminCheckins();
       setCheckins(response.data);
     } catch (err: unknown) {
-      const errorObj = err as { response?: { data?: { error?: string } }; customMessage?: string; message?: string };
-      setError(errorObj?.response?.data?.error || errorObj?.customMessage || errorObj?.message || 'Failed to load admin location check-ins');
+      setError(readApiError(err, 'Failed to load admin location check-ins'));
     } finally {
       setLoading(false);
     }
@@ -59,8 +59,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
       })
       .catch((err: unknown) => {
         if (active) {
-          const errorObj = err as { response?: { data?: { error?: string } }; customMessage?: string; message?: string };
-          setError(errorObj?.response?.data?.error || errorObj?.customMessage || errorObj?.message || 'Failed to load admin location check-ins');
+          setError(readApiError(err, 'Failed to load admin location check-ins'));
         }
       });
 

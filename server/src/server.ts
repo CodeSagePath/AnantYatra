@@ -1,6 +1,9 @@
 import 'dotenv/config';
+import { validateEnv } from './config/env.js';
 import { createApp } from './app.js';
 import { logger } from './utils/logger.js';
+
+validateEnv();
 
 const PORT = process.env.PORT || 5000;
 

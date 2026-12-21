@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Plus, RefreshCw, BookmarkCheck, MapPin, Calendar, Loader2 } from 'lucide-react';
+import { readApiError } from '../../api/errors';
 import type { Route, Waypoint } from '../../types';
 
 interface SaveModalProps {
@@ -44,8 +45,7 @@ export const SaveModal: React.FC<SaveModalProps> = ({
       onSaveSuccess(created, false);
       onClose();
     } catch (err: unknown) {
-      const errorMsg = (err as { response?: { data?: { error?: string } }; message?: string })?.response?.data?.error || (err as Error).message || 'Failed to save trip';
-      setLocalError(errorMsg);
+      setLocalError(readApiError(err, 'Failed to save trip'));
     } finally {
       setIsSubmitting(false);
     }
@@ -61,8 +61,7 @@ export const SaveModal: React.FC<SaveModalProps> = ({
       onSaveSuccess(updated, true);
       onClose();
     } catch (err: unknown) {
-      const errorMsg = (err as { response?: { data?: { error?: string } }; message?: string })?.response?.data?.error || (err as Error).message || 'Failed to update trip';
-      setLocalError(errorMsg);
+      setLocalError(readApiError(err, 'Failed to update trip'));
     } finally {
       setIsSubmitting(false);
     }

@@ -1,10 +1,17 @@
 import { Request, Response } from 'express';
 import { PrismaClient, Route } from '@prisma/client';
 import { AuthRequest } from '../middleware/auth.middleware.js';
-import { fetchValhallaRoute, PlannerRouteAlternative } from '../services/routing.service.js';
+import { fetchValhallaRoute, PlannerRouteAlternative, RoutingError } from '../services/routing.service.js';
 import { createAiTripPlan } from '../services/ai-planning.service.js';
 import { readCosting, readWaypoints } from '../utils/route-input.js';
 import { displayNameFromEmail, isPlausibleShareToken, newShareToken } from '../utils/share.js';
+import { sendError } from '../utils/api-error.js';
+
+const sendRouteFailure = (res: Response, error: unknown) => {
+  if (error instanceof RoutingError) return sendError(res, error.status, error.code);
+  console.error('route controller failed', error);
+  return sendError(res, 500, 'internal_error');
+};
 
 const prisma = new PrismaClient();
 
@@ -63,11 +70,11 @@ export const createAiPlan = async (req: Request, res: Response) => {
   };
   const waypoints = readWaypoints(payload?.waypoints);
   if (!payload?.request || !waypoints) {
-    return res.status(400).json({ errorCode: 'invalid_ai_plan_input' });
+    return sendError(res, 400, 'invalid_ai_plan_input');
   }
 
   if (aiPlanRunning) {
-    return res.status(429).json({ errorCode: 'ai_planner_busy' });
+    return sendError(res, 429, 'ai_planner_busy');
   }
   aiPlanRunning = true;
   try {
@@ -87,7 +94,7 @@ export const calculatePublicRoute = async (req: Request, res: Response) => {
     const waypoints = readWaypoints(req.body?.waypoints);
     const costing = readCosting(req.body?.costing);
     if (!waypoints || !costing) {
-      return res.status(400).json({ errorCode: 'invalid_route_input' });
+      return sendError(res, 400, 'invalid_route_input');
     }
 
     const routingStartedAt = performance.now();
@@ -99,8 +106,7 @@ export const calculatePublicRoute = async (req: Request, res: Response) => {
     // Return the calculated data without saving to DB
     return res.json(routeData);
   } catch (error: unknown) {
-    const errMessage = (error as Error).message || 'Failed to calculate route';
-    return res.status(500).json({ error: errMessage });
+    return sendRouteFailure(res, error);
   }
 };
 
@@ -115,7 +121,7 @@ export const createRoute = async (req: AuthRequest, res: Response) => {
     const waypoints = readWaypoints(req.body?.waypoints);
     const costing = readCosting(req.body?.costing);
     if (!name || !waypoints || !costing) {
-      return res.status(400).json({ errorCode: 'invalid_route_input' });
+      return sendError(res, 400, 'invalid_route_input');
     }
 
     // Calculate the route using Valhalla
@@ -157,8 +163,7 @@ export const createRoute = async (req: AuthRequest, res: Response) => {
       createdAt: newRoute.createdAt,
     });
   } catch (error: unknown) {
-    const errMessage = (error as Error).message || 'Failed to create route';
-    return res.status(500).json({ error: errMessage });
+    return sendRouteFailure(res, error);
   }
 };
 
@@ -175,7 +180,7 @@ export const updateRoute = async (req: AuthRequest, res: Response) => {
     const costingInput = req.body?.costing;
     const costing = costingInput === undefined ? undefined : readCosting(costingInput);
     if (!waypoints || (costingInput !== undefined && !costing)) {
-      return res.status(400).json({ errorCode: 'invalid_route_input' });
+      return sendError(res, 400, 'invalid_route_input');
     }
 
     const existing = await prisma.route.findFirst({ where: { id, userId } });
@@ -220,8 +225,7 @@ export const updateRoute = async (req: AuthRequest, res: Response) => {
       createdAt: updated.createdAt,
     });
   } catch (error: unknown) {
-    const errMessage = (error as Error).message || 'Failed to update route';
-    return res.status(500).json({ error: errMessage });
+    return sendRouteFailure(res, error);
   }
 };
 
@@ -265,8 +269,7 @@ export const getAllRoutes = async (req: AuthRequest, res: Response) => {
     
     return res.json(parsedRoutes);
   } catch (error: unknown) {
-    const errMessage = (error as Error).message || 'Failed to fetch routes';
-    return res.status(500).json({ error: errMessage });
+    return sendRouteFailure(res, error);
   }
 };
 
@@ -274,7 +277,7 @@ export const getSharedRoute = async (req: Request, res: Response) => {
   try {
     const shareToken = req.params.shareToken;
     if (!isPlausibleShareToken(shareToken)) {
-      return res.status(404).json({ errorCode: 'share_link_not_found' });
+      return sendError(res, 404, 'share_link_not_found');
     }
 
     const route = await prisma.route.findUnique({
@@ -283,7 +286,7 @@ export const getSharedRoute = async (req: Request, res: Response) => {
     });
 
     if (!route) {
-      return res.status(404).json({ error: 'Shared trip link is invalid or has been removed.' });
+      return sendError(res, 404, 'share_link_not_found');
     }
 
     const parsedRouteData = parseJsonSafely<ParsedRouteData>(route.routeData, {
@@ -310,8 +313,7 @@ export const getSharedRoute = async (req: Request, res: Response) => {
       createdAt: route.createdAt,
     });
   } catch (error: unknown) {
-    const errMessage = (error as Error).message || 'Failed to fetch shared route';
-    return res.status(500).json({ error: errMessage });
+    return sendRouteFailure(res, error);
   }
 };
 
@@ -332,7 +334,6 @@ export const deleteRoute = async (req: AuthRequest, res: Response) => {
     await prisma.route.delete({ where: { id } });
     return res.json({ message: 'Route deleted successfully' });
   } catch (error: unknown) {
-    const errMessage = (error as Error).message || 'Failed to delete route';
-    return res.status(500).json({ error: errMessage });
+    return sendRouteFailure(res, error);
   }
 };

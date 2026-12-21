@@ -1,0 +1,25 @@
+import { Response } from 'express';
+
+/** Safe, user-facing text. The client may show it; it must never contain internals. */
+const MESSAGES: Record<string, string> = {
+  invalid_route_input: 'Please add at least 2 valid stops.',
+  point_not_on_road: 'One of the stops is not near a road we have map data for.',
+  no_route: 'No road route was found between these stops.',
+  route_too_long: 'This route is too long for the selected travel mode.',
+  routing_timeout: 'Route calculation took too long. Try fewer stops.',
+  routing_unavailable: 'Routing is temporarily unavailable. Please try again soon.',
+  rate_limited: 'Too many requests. Please wait a minute and try again.',
+  invalid_credentials: 'Email or password is incorrect.',
+  invalid_email: 'Please enter a valid email address.',
+  weak_password: 'Password must be 8 to 128 characters.',
+  email_taken: 'This email is already registered.',
+  invalid_coordinates: 'Please provide valid map coordinates.',
+  invalid_ai_plan_input: 'Please add at least 2 valid stops before planning.',
+  ai_planner_busy: 'The trip planner is busy with another request. Please try again in a moment.',
+  share_link_not_found: 'Shared link is invalid or has been removed.',
+  internal_error: 'Something went wrong. Please try again.',
+};
+
+export const sendError = (res: Response, status: number, errorCode: string) =>
+  res.status(status).json({ errorCode, error: MESSAGES[errorCode] ?? MESSAGES.internal_error });
+

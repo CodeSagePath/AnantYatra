@@ -59,9 +59,10 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({ onSuccess, onToggleF
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="bg-slate-50 border-slate-200 text-slate-900 dark:bg-white/5 dark:border-white/10 dark:text-porcelain placeholder:text-slate-400 dark:placeholder:text-slate-500 h-11 pr-10 rounded-xl focus-visible:ring-evergreen dark:focus-visible:ring-grapefruit"
-              placeholder="At least 6 characters"
+              placeholder="At least 8 characters"
               required
-              minLength={6}
+              minLength={8}
+              maxLength={128}
             />
             <button
               type="button"
@@ -72,7 +73,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({ onSuccess, onToggleF
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
-          <p className="text-[11px] text-slate-400 dark:text-slate-500">Minimum 6 characters</p>
+          <p className="text-[11px] text-slate-400 dark:text-slate-500">Minimum 8 characters</p>
         </div>
 
         {error && (

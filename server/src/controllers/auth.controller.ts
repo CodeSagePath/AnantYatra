@@ -2,8 +2,20 @@ import { Request, Response } from 'express';
 import { PrismaClient, User } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { sendError } from '../utils/api-error.js';
 
 const prisma = new PrismaClient();
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const normaliseEmail = (value: unknown): string | undefined => {
+  if (typeof value !== 'string') return undefined;
+  const email = value.trim().toLowerCase();
+  return EMAIL_PATTERN.test(email) && email.length <= 254 ? email : undefined;
+};
+
+const isAcceptablePassword = (value: unknown): value is string =>
+  typeof value === 'string' && value.length >= 8 && value.length <= 128;
 
 const findUserByEmail = async (email: string): Promise<User | null> => {
   const cleanEmail = email.trim();
@@ -13,19 +25,18 @@ const findUserByEmail = async (email: string): Promise<User | null> => {
 
 export const register = async (req: Request, res: Response) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email and password required' });
-    }
+    const cleanEmail = normaliseEmail(req.body?.email);
+    const password = req.body?.password;
+    if (!cleanEmail) return sendError(res, 400, 'invalid_email');
+    if (!isAcceptablePassword(password)) return sendError(res, 400, 'weak_password');
 
-    const cleanEmail = email.trim();
     const existingUser = await findUserByEmail(cleanEmail);
     if (existingUser) {
-      return res.status(409).json({ error: 'Email already registered' });
+      return sendError(res, 409, 'email_taken');
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    
+
     // Admins are promoted only from the server shell (npm run role:set), never at sign-up.
     const user = await prisma.user.create({
       data: { email: cleanEmail, password: hashedPassword, role: 'USER' },
@@ -37,26 +48,25 @@ export const register = async (req: Request, res: Response) => {
 
     res.status(201).json({ token, user: { id: user.id, email: user.email, role: user.role } });
   } catch (error) {
-    res.status(500).json({ error: 'Internal server error' });
+    console.error('register failed', error);
+    return sendError(res, 500, 'internal_error');
   }
 };
 
 export const login = async (req: Request, res: Response) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email and password required' });
-    }
+    const cleanEmail = normaliseEmail(req.body?.email);
+    const password = req.body?.password;
+    if (!cleanEmail || typeof password !== 'string') return sendError(res, 401, 'invalid_credentials');
 
-    const cleanEmail = email.trim();
     const user = await findUserByEmail(cleanEmail);
     if (!user) {
-      return res.status(401).json({ error: 'Invalid credentials' });
+      return sendError(res, 401, 'invalid_credentials');
     }
 
     const isValid = await bcrypt.compare(password, user.password);
     if (!isValid) {
-      return res.status(401).json({ error: 'Invalid credentials' });
+      return sendError(res, 401, 'invalid_credentials');
     }
 
     const token = jwt.sign({ id: user.id, email: user.email, role: user.role }, process.env.JWT_SECRET!, {
@@ -65,6 +75,7 @@ export const login = async (req: Request, res: Response) => {
 
     res.json({ token, user: { id: user.id, email: user.email, role: user.role } });
   } catch (error) {
-    res.status(500).json({ error: 'Internal server error' });
+    console.error('login failed', error);
+    return sendError(res, 500, 'internal_error');
   }
 };
