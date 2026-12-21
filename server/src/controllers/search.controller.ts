@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { searchPlaces, batchGetStates, reverseGeocode } from '../services/search.service.js';
+import { MAX_STATE_LOOKUPS } from '../utils/route-input.js';
 
 export const search = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -7,6 +8,11 @@ export const search = async (req: Request, res: Response): Promise<void> => {
 
     if (!q || typeof q !== 'string') {
       res.status(400).json({ error: 'Query parameter "q" is required and must be a string.' });
+      return;
+    }
+
+    if (q.trim().length < 2 || q.length > 200) {
+      res.status(400).json({ errorCode: 'invalid_query' });
       return;
     }
 
@@ -24,6 +30,11 @@ export const batchStates = async (req: Request, res: Response): Promise<void> =>
     
     if (!coordinates || !Array.isArray(coordinates)) {
       res.status(400).json({ error: 'Body parameter "coordinates" is required and must be an array.' });
+      return;
+    }
+
+    if (coordinates.length > MAX_STATE_LOOKUPS) {
+      res.status(400).json({ errorCode: 'too_many_coordinates' });
       return;
     }
 
