@@ -15,6 +15,25 @@ export interface Waypoint {
   notes?: string;
 }
 
+export interface RouteOptions {
+  avoidTolls: boolean;
+  avoidHighways: boolean;
+  avoidFerries: boolean;
+  alternates: number;
+  chosenAlternative: number;
+}
+
+export type AvoidOptions = Pick<RouteOptions, 'avoidTolls' | 'avoidHighways' | 'avoidFerries'>;
+
+export interface RouteAlternative {
+  polyline: string;
+  distance: number;
+  duration: number;
+  legDistances: number[];
+  legDurations: number[];
+  choice: number;
+}
+
 export interface Route {
   id: string;
   name: string;
@@ -24,6 +43,8 @@ export interface Route {
   duration: number;
   legDistances?: number[];
   legDurations?: number[];
+  alternatives?: RouteAlternative[];
+  options?: RouteOptions;
   costing?: string;
   mode?: 'car' | 'motorcycle' | 'bicycle';
   engine?: { name: string; version: string };

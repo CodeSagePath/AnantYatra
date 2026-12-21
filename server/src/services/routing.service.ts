@@ -46,12 +46,42 @@ export interface PlannerRouteAlternative {
   extensions: { attributionText: string; sourceUri: string };
 }
 
+export interface RouteOptions {
+  avoidTolls: boolean;
+  avoidHighways: boolean;
+  avoidFerries: boolean;
+  alternates: number;        // extra routes wanted (0–2); only used with exactly 2 stops
+  chosenAlternative: number; // 0 = Valhalla's best route; 1–2 = the alternate the user picked
+}
+
+export const DEFAULT_ROUTE_OPTIONS: RouteOptions = {
+  avoidTolls: false,
+  avoidHighways: false,
+  avoidFerries: false,
+  alternates: 0,
+  chosenAlternative: 0,
+};
+
+export interface RouteGeometry {
+  polyline: string;
+  distance: number;       // km
+  duration: number;       // minutes
+  legDistances: number[];
+  legDurations: number[];
+}
+
+export interface RouteAlternative extends RouteGeometry {
+  choice: number; // position in Valhalla's order; send it back as options.chosenAlternative
+}
+
 export interface RouteResult {
   polyline: string; // polyline6 encoded string
   distance: number; // in km
   duration: number; // in minutes
   legDistances: number[]; // in km per leg
   legDurations: number[]; // in minutes per leg
+  alternatives?: RouteAlternative[];
+  options?: RouteOptions;
   mode?: 'car' | 'motorcycle' | 'bicycle';
   engine: { name: string; version: string };
   snapshotId: string;
@@ -109,72 +139,121 @@ export const createPlannerRoute = (
   };
 };
 
-export const fetchValhallaRoute = async (waypoints: Waypoint[], costing: string = 'auto'): Promise<RouteResult> => {
-  if (waypoints.length < 2) {
-    throw new Error('At least 2 waypoints are required for a route');
-  }
+interface ValhallaLeg {
+  shape: string;
+  summary?: { length?: number; time?: number };
+}
 
-  // Valhalla expects format: [{lat, lon}, ...]
-  const locations = waypoints.map((wp) => ({ lat: wp.lat, lon: wp.lon }));
-  
+interface ValhallaTrip {
+  legs?: ValhallaLeg[];
+  summary?: { length?: number; time?: number };
+}
+
+interface ValhallaRouteResponse {
+  trip?: ValhallaTrip;
+  alternates?: Array<{ trip?: ValhallaTrip }>;
+}
+
+const MOTORISED_COSTINGS = new Set(['auto', 'motorcycle', 'motor_scooter', 'truck']);
+const AVOID = 0; // Valhalla scale: 0 avoid, 0.5 neutral (default), 1 prefer
+
+const maxAlternates = (): number => {
+  const configured = Number(process.env.ROUTE_MAX_ALTERNATES ?? 2);
+  return Number.isInteger(configured) ? Math.min(2, Math.max(0, configured)) : 2;
+};
+
+export const buildCostingOptions = (costing: string, options: RouteOptions): Record<string, Record<string, number>> => {
+  const motorised = MOTORISED_COSTINGS.has(costing);
+  const preferences = {
+    ...(options.avoidFerries ? { use_ferry: AVOID } : {}),
+    ...(motorised && options.avoidTolls ? { use_tolls: AVOID } : {}),
+    ...(motorised && options.avoidHighways ? { use_highways: AVOID } : {}),
+  };
+  return Object.keys(preferences).length > 0 ? { [costing]: preferences } : {};
+};
+
+export const buildValhallaRequest = (waypoints: Waypoint[], costing: string, options: RouteOptions) => {
+  const costingOptions = buildCostingOptions(costing, options);
+  const alternates = waypoints.length === 2 ? Math.min(options.alternates, maxAlternates()) : 0;
+  return {
+    locations: waypoints.map(({ lat, lon }) => ({ lat, lon })),
+    costing,
+    directions_options: { units: 'kilometers' },
+    ...(Object.keys(costingOptions).length > 0 ? { costing_options: costingOptions } : {}),
+    ...(alternates > 0 ? { alternates } : {}),
+  };
+};
+
+/** One Valhalla trip → one continuous polyline6 + totals (same maths as before, now reusable). */
+export const toRouteGeometry = (trip: ValhallaTrip): RouteGeometry => {
+  const legs = trip.legs ?? [];
+  const points = legs.flatMap((leg) => polyline.decode(leg.shape, 6) as [number, number][]);
+  return {
+    polyline: polyline.encode(points, 6),
+    distance: trip.summary?.length ?? 0,
+    duration: (trip.summary?.time ?? 0) / 60,
+    legDistances: legs.map((leg) => leg.summary?.length ?? 0),
+    legDurations: legs.map((leg) => (leg.summary?.time ?? 0) / 60),
+  };
+};
+
+const readAllRoutes = (data: ValhallaRouteResponse): RouteGeometry[] => [
+  toRouteGeometry(data.trip ?? {}),
+  ...(data.alternates ?? []).flatMap((alternate) => (alternate?.trip?.legs?.length ? [toRouteGeometry(alternate.trip)] : [])),
+];
+
+/** The user's pick becomes the main route; the rest become alternatives, each tagged with its choice number. */
+export const pickChosenRoute = (routes: RouteGeometry[], chosen: number) => {
+  const index = Number.isInteger(chosen) && chosen > 0 && chosen < routes.length ? chosen : 0;
+  return {
+    main: routes[index],
+    choice: index,
+    alternatives: routes.flatMap((route, choice): RouteAlternative[] => (choice === index ? [] : [{ ...route, choice }])),
+  };
+};
+
+const postToValhalla = async (body: object): Promise<ValhallaRouteResponse> => {
   let response: Response;
   try {
     response = await fetch(`${process.env.ROUTING_HOST}/route`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(45000), // 45s timeout for Valhalla backend (complex walk/cycle queries)
-      body: JSON.stringify({
-        locations: locations,
-        costing: costing || 'auto',
-        directions_options: { units: 'kilometers' }
-      }),
+      signal: AbortSignal.timeout(45000),
+      body: JSON.stringify(body),
     });
   } catch (err: unknown) {
     const name = (err as { name?: string })?.name;
-    if (name === 'TimeoutError' || name === 'AbortError') {
-      throw new RoutingError('routing_timeout', 504, 'Valhalla timed out');
-    }
+    if (name === 'TimeoutError' || name === 'AbortError') throw new RoutingError('routing_timeout', 504, 'Valhalla timed out');
     throw new RoutingError('routing_unavailable', 503, 'Valhalla unreachable');
   }
-
   if (!response.ok) {
-    const errData = (await response.json().catch(() => ({}))) as { error_code?: number; error?: string };
+    const errData = (await response.json().catch(() => ({}))) as { error?: string; error_code?: number };
     if (response.status >= 500) throw new RoutingError('routing_unavailable', 503, errData.error ?? 'Valhalla 5xx');
     throw toRoutingError(errData.error_code, errData.error ?? 'Valhalla 4xx');
   }
+  return (await response.json()) as ValhallaRouteResponse;
+};
 
-  const data = await response.json();
-  
-  if (!data.trip || !data.trip.legs || data.trip.legs.length === 0) {
+export const fetchValhallaRoute = async (
+  waypoints: Waypoint[],
+  costing: string = 'auto',
+  options: RouteOptions = DEFAULT_ROUTE_OPTIONS,
+): Promise<RouteResult> => {
+  if (waypoints.length < 2) {
+    throw new RoutingError('invalid_route_input', 400, 'At least 2 waypoints are required');
+  }
+  const data = await postToValhalla(buildValhallaRequest(waypoints, costing, options));
+  if (!data.trip?.legs?.length) {
     throw new RoutingError('no_route', 422, 'Empty trip');
   }
 
-  // Valhalla returns a shape per leg. Decode (precision 6) and combine them.
-  let decodedPolyline: [number, number][] = [];
-  const legDistances: number[] = [];
-  const legDurations: number[] = [];
-
-  for (const leg of data.trip.legs) {
-    const legPoints = polyline.decode(leg.shape, 6) as [number, number][];
-    decodedPolyline = decodedPolyline.concat(legPoints);
-    legDistances.push(leg.summary?.length ?? 0);
-    legDurations.push((leg.summary?.time ?? 0) / 60);
-  }
-
-  // Re-encode into a single continuous polyline6 string for the frontend
-  const combinedEncoded = polyline.encode(decodedPolyline, 6);
-
+  const picked = pickChosenRoute(readAllRoutes(data), options.chosenAlternative);
   const route: Omit<RouteResult, 'plannerRoute'> = {
-    polyline: combinedEncoded,
-    distance: data.trip.summary.length, // Already in kilometers
-    duration: data.trip.summary.time / 60, // Convert seconds to minutes
-    legDistances,
-    legDurations,
+    ...picked.main,
+    ...(picked.alternatives.length > 0 ? { alternatives: picked.alternatives } : {}),
+    options: { ...options, chosenAlternative: picked.choice },
     ...(toPlannerMode(costing) ? { mode: toPlannerMode(costing) } : {}),
-    engine: {
-      name: 'Valhalla',
-      version: process.env.ROUTING_ENGINE_VERSION || 'unreported',
-    },
+    engine: { name: 'Valhalla', version: process.env.ROUTING_ENGINE_VERSION || 'unreported' },
     snapshotId: process.env.ROUTING_SNAPSHOT_ID || 'unconfigured',
     attribution: {
       text: '© OpenStreetMap contributors. Data available under the Open Database License (ODbL) 1.0.',
@@ -183,3 +262,6 @@ export const fetchValhallaRoute = async (waypoints: Waypoint[], costing: string 
   };
   return { ...route, plannerRoute: createPlannerRoute(waypoints, route) };
 };
+
+/** Saved trips don't need the other routes; keeps the DB row small. */
+export const toStoredRoute = ({ alternatives: _alternatives, ...route }: RouteResult): RouteResult => route;

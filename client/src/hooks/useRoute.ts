@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { routeApi } from '../api/endpoints';
 import { readApiError } from '../api/errors';
-import type { Waypoint, Route } from '../types';
+import type { AvoidOptions, Route, Waypoint } from '../types';
 import { AxiosError } from 'axios';
 import { isPerformanceProfilingEnabled } from '../utils/performance';
+import { readStoredAvoids, storeAvoids, switchToAlternative } from '../utils/routeAlternatives';
 
 export interface WaypointSlot {
   id: string;
@@ -29,6 +30,14 @@ export const useRoute = () => {
   });
   const [currentRoute, setCurrentRoute] = useState<Route | null>(null);
   const [costing, setCosting] = useState<string>('auto');
+  const [avoids, setAvoidsState] = useState<AvoidOptions>(readStoredAvoids);
+  const setAvoids = useCallback((next: AvoidOptions) => {
+    storeAvoids(next);
+    setAvoidsState(next);
+  }, []);
+  const selectAlternative = useCallback((choice: number) => {
+    setCurrentRoute((route) => (route ? switchToAlternative(route, choice) : route));
+  }, []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const activeRouteRequest = useRef<AbortController | null>(null);
@@ -122,7 +131,7 @@ export const useRoute = () => {
     setError(null);
     const startedAt = performance.now();
     try {
-      const response = await routeApi.calculateRoute({ name, waypoints: wps, costing: mode }, controller.signal);
+      const response = await routeApi.calculateRoute({ name, waypoints: wps, costing: mode, options: { ...avoids, alternates: 2 } }, controller.signal);
       if (requestId !== routeRequestId.current) return;
       setCurrentRoute(response.data);
       if (isPerformanceProfilingEnabled()) {
@@ -138,7 +147,7 @@ export const useRoute = () => {
         setLoading(false);
       }
     }
-  }, [costing]);
+  }, [costing, avoids]);
 
   const [startDate, setStartDate] = useState<string | null>(() => {
     return localStorage.getItem('anantyatra_draft_start_date') || null;
@@ -305,6 +314,9 @@ export const useRoute = () => {
     currentRoute,
     costing,
     setCosting,
+    avoids,
+    setAvoids,
+    selectAlternative,
     loading,
     error,
     startDate,

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import type { Route, Waypoint, Checkin } from '../../types';
+import type { AvoidOptions, Route, Waypoint, Checkin } from '../../types';
 import type { WaypointSlot } from '../../hooks/useRoute';
 import { Bookmark, Save, Trash2, Navigation, Plus, GripVertical, AlertTriangle, X, Car, Bike, Footprints, Truck, Share2, Download, Check, Loader2, Calendar } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -13,6 +13,8 @@ import { TripScheduleBar } from './TripScheduleBar';
 import { DatePropagationModal, type PropagationModalType } from './DatePropagationModal';
 import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { TripPlannerPanel } from './TripPlannerPanel';
+import { RouteChoices } from './RouteChoices';
+import { NO_AVOIDS } from '../../utils/routeAlternatives';
 
 const LazyExportModal = React.lazy(() => import('../export/ExportModal').then((module) => ({ default: module.ExportModal })));
 
@@ -34,6 +36,16 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { restrictToVerticalAxis, restrictToParentElement } from '@dnd-kit/modifiers';
+
+const TwoWheelerIcon = (p: { className?: string }) => (
+  <svg className={p.className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="5.5" cy="17.5" r="3" />
+    <circle cx="18.5" cy="17.5" r="3" />
+    <path d="M15 6h-4.5l-3 5.5h3.5" />
+    <path d="M8.5 11.5L6 17.5" />
+    <path d="M14.5 6l2.5 6h3" />
+  </svg>
+);
 
 interface SortableItemProps {
   id: string;
@@ -90,6 +102,9 @@ interface WaypointListProps {
   error: string | null;
   costing?: string;
   setCosting?: (mode: string) => void;
+  avoids?: AvoidOptions;
+  setAvoids?: (next: AvoidOptions) => void;
+  onSelectAlternative?: (choice: number) => void;
   startDate?: string | null;
   endDate?: string | null;
   isEndDateManuallySet?: boolean;
@@ -118,6 +133,9 @@ export const WaypointList: React.FC<WaypointListProps> = ({
   error,
   costing = 'auto',
   setCosting,
+  avoids = NO_AVOIDS,
+  setAvoids,
+  onSelectAlternative,
   startDate = null,
   endDate = null,
   isEndDateManuallySet = false,
@@ -394,6 +412,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
       name,
       waypoints: validWaypoints,
       costing,
+      options: currentRoute?.options,
     });
     return res.data;
   };
@@ -404,6 +423,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
       name,
       waypoints: validWaypoints,
       costing,
+      options: currentRoute?.options,
     });
     return res.data;
   };
@@ -445,15 +465,8 @@ export const WaypointList: React.FC<WaypointListProps> = ({
 
   const travelModes = [
     { id: 'auto', label: 'Drive', icon: (p: { className?: string }) => <Car className={p.className} /> },
-    {
-      id: 'motorcycle', label: '2-Wheeler',
-      icon: (p: { className?: string }) => (
-        <svg className={p.className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="5.5" cy="17.5" r="3" /><circle cx="18.5" cy="17.5" r="3" />
-          <path d="M15 6h-4.5l-3 5.5h3.5" /><path d="M8.5 11.5L6 17.5" /><path d="M14.5 6l2.5 6h3" />
-        </svg>
-      ),
-    },
+    { id: 'motorcycle', label: 'Motorbike', icon: TwoWheelerIcon },
+    { id: 'motor_scooter', label: 'Scooter', icon: TwoWheelerIcon },
     { id: 'bicycle', label: 'Cycle', icon: (p: { className?: string }) => <Bike className={p.className} /> },
     { id: 'pedestrian', label: 'Walk', icon: (p: { className?: string }) => <Footprints className={p.className} /> },
     { id: 'truck', label: 'Truck', icon: (p: { className?: string }) => <Truck className={p.className} /> },
@@ -756,6 +769,15 @@ export const WaypointList: React.FC<WaypointListProps> = ({
           {/* ── Bottom Actions ─────────────────────────────── */}
             <div className="shrink-0 pt-3 mt-auto border-t border-slate-100 dark:border-slate-800 space-y-2.5">
 
+            {!isMobileFocused && (
+              <RouteChoices
+                route={currentRoute}
+                avoids={avoids}
+                onAvoidsChange={(next) => setAvoids?.(next)}
+                onSelectAlternative={(choice) => onSelectAlternative?.(choice)}
+              />
+            )}
+
             {/* Route Stats */}
             {currentRoute && (
               <div aria-live="polite" className={`bg-evergreen/10 dark:bg-grapefruit/10 border border-evergreen/20 dark:border-grapefruit/20 rounded-2xl px-4 py-3 flex justify-between items-center transition-all duration-300 ${loading ? 'border-dashed border-evergreen/40 dark:border-grapefruit/40' : ''}`}>
@@ -780,7 +802,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                 </div>
                 <div className="text-right">
                   <p className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider font-bold">
-                    {loading ? <span className="animate-pulse text-evergreen/60 dark:text-grapefruit/70">Updating...</span> : 'Fastest'}
+                    {loading ? <span className="animate-pulse text-evergreen/60 dark:text-grapefruit/70">Updating...</span> : currentRoute.options?.chosenAlternative ? 'Your pick' : 'Fastest'}
                   </p>
                   <p className="text-[10px] text-slate-400 dark:text-slate-500">via Valhalla</p>
                 </div>

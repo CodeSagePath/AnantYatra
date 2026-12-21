@@ -83,6 +83,8 @@ export const SharedTripView: React.FC<SharedTripViewProps> = ({
         return { label: 'Trucking', icon: Truck };
       case 'motorcycle':
         return { label: '2-Wheeler', icon: Car };
+      case 'motor_scooter':
+        return { label: 'Scooter', icon: Car };
       default:
         return { label: 'Driving', icon: Car };
     }
