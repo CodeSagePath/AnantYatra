@@ -18,6 +18,8 @@ import {
 import { routeApi } from '../../api/endpoints';
 import type { WaypointSlot } from '../../hooks/useRoute';
 import type { TripPlanDraft, Waypoint } from '../../types';
+import { useUnitsStore } from '../../store/unitsStore';
+import { formatDistance } from '../../utils/units';
 import { WaypointInput } from './WaypointInput';
 
 interface TripPlannerPanelProps {
@@ -67,6 +69,7 @@ export const TripPlannerPanel = ({ waypoints, slots, onUpdateSlot, costing, star
   const [places, setPlaces] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const unit = useUnitsStore((state) => state.unit);
 
   const supportedMode = costing === 'auto' || costing === 'motorcycle' || costing === 'bicycle';
   const canPlan = waypoints.length >= 2 && supportedMode;
@@ -260,9 +263,9 @@ export const TripPlannerPanel = ({ waypoints, slots, onUpdateSlot, costing, star
                     <div><p className="text-xs font-bold uppercase tracking-[0.14em] text-evergreen dark:text-grapefruit">Your draft</p><h3 className="mt-1 text-xl font-bold text-slate-900 dark:text-white">A {plan.days.length}-day trip, shaped around your route</h3></div>
                     {plan.days.map((day) => (
                       <article key={day.dayNumber} className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-                        <header className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800"><h4 className="font-bold text-slate-900 dark:text-white">Day {day.dayNumber}{day.date ? ` · ${day.date}` : ''}</h4><span className="text-xs text-slate-500">{day.legs.reduce((sum, leg) => sum + leg.distanceMeters, 0) / 1000 > 0 ? `${Math.round(day.legs.reduce((sum, leg) => sum + leg.distanceMeters, 0) / 1000)} km` : ''}</span></header>
+                        <header className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800"><h4 className="font-bold text-slate-900 dark:text-white">Day {day.dayNumber}{day.date ? ` · ${day.date}` : ''}</h4><span className="text-xs text-slate-500">{day.legs.reduce((sum, leg) => sum + leg.distanceMeters, 0) / 1000 > 0 ? formatDistance(day.legs.reduce((sum, leg) => sum + leg.distanceMeters, 0) / 1000, unit) : ''}</span></header>
                         <div className="space-y-3 p-4">
-                          {day.legs.map((leg, index) => <div key={`${day.dayNumber}-leg-${index}`} className="flex gap-3 text-xs text-slate-500"><RouteIcon className="mt-0.5 h-4 w-4 shrink-0 text-evergreen dark:text-grapefruit" /><span>{leg.from} → {leg.to}<span className="ml-1 text-slate-400">· {Math.round(leg.distanceMeters / 1000)} km · {formatDuration(leg.durationSeconds)}</span></span></div>)}
+                          {day.legs.map((leg, index) => <div key={`${day.dayNumber}-leg-${index}`} className="flex gap-3 text-xs text-slate-500"><RouteIcon className="mt-0.5 h-4 w-4 shrink-0 text-evergreen dark:text-grapefruit" /><span>{leg.from} → {leg.to}<span className="ml-1 text-slate-400">· {formatDistance(leg.distanceMeters / 1000, unit)} · {formatDuration(leg.durationSeconds)}</span></span></div>)}
                           {day.stops.length ? day.stops.map((stop) => <div key={`${day.dayNumber}-${stop.poiId}`} className="flex gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-evergreen dark:text-grapefruit" /><div><p className="text-sm font-semibold text-slate-900 dark:text-white">{places[stop.poiId] || 'Place name unavailable'}</p><p className="mt-0.5 text-xs text-slate-500">{stop.reason}</p></div></div>) : <p className="text-xs text-slate-500">No verified stops were selected for this day.</p>}
                           {day.notes?.map((note) => <p key={note} className="flex gap-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200"><AlertTriangle className="h-4 w-4 shrink-0" />{note}</p>)}
                         </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Settings, ShieldAlert, CheckCircle2, MapPin } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
+import { useUnitsStore } from '../../store/unitsStore';
 import { Button } from '../ui/button';
 
 interface SettingsModalProps {
@@ -10,6 +11,7 @@ interface SettingsModalProps {
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
   const { autoCheckinEnabled, setAutoCheckinEnabled } = useAuthStore();
+  const { unit, setUnit } = useUnitsStore();
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
 
   if (!isOpen) return null;
@@ -38,6 +40,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-6">
+          <div className="space-y-2">
+            <h3 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Distance units</h3>
+            <div className="flex gap-2">
+              {(['km', 'mi'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setUnit(option)}
+                  className={`flex-1 rounded-xl border px-3 py-2 text-[13px] font-bold ${
+                    unit === option
+                      ? 'bg-evergreen text-white dark:bg-grapefruit'
+                      : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {option === 'km' ? 'Kilometres' : 'Miles'}
+                </button>
+              ))}
+            </div>
+          </div>
           
           {/* Location Tracking Setting */}
           <div className="space-y-4">

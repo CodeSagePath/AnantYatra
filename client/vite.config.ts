@@ -1,12 +1,23 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { qrcode } from 'vite-plugin-qrcode'
 import path from 'path'
 
+const DEFAULT_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Matches the tile host with or without an a./b./c. subdomain. */
+const tileCachePattern = (tileUrl: string | undefined): RegExp => {
+  const template = tileUrl?.trim().startsWith('https://') ? tileUrl.trim() : DEFAULT_TILE_URL
+  const host = new URL(template.replace(/\{[^}]+\}/g, 'x')).hostname.replace(/^x\./, '')
+  return new RegExp(`^https://([a-z0-9-]+\\.)?${escapeRegExp(host)}/`, 'i')
+}
+
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   server: {
     host: true,
   },
@@ -49,7 +60,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/.*\.tile\.openstreetmap\.org\/.*/i,
+            urlPattern: tileCachePattern(loadEnv(mode, process.cwd(), 'VITE_').VITE_TILE_URL),
             handler: 'CacheFirst',
             options: {
               cacheName: 'osm-tiles',
@@ -93,5 +104,5 @@ export default defineConfig({
       },
     },
   },
-})
+}))
 

@@ -6,6 +6,8 @@ import { Navigation, Clock, Share2, Compass, AlertCircle, X, Check, Car, Bike, F
 import { Button } from '../ui/button';
 import { ConfirmDeleteModal } from '../waypoints/ConfirmDeleteModal';
 import { useAuthStore } from '../../store/authStore';
+import { useUnitsStore } from '../../store/unitsStore';
+import { formatDistance } from '../../utils/units';
 
 interface SharedTripViewProps {
   shareToken: string;
@@ -33,6 +35,7 @@ export const SharedTripView: React.FC<SharedTripViewProps> = ({
   const [showForkConfirmModal, setShowForkConfirmModal] = useState(false);
   
   const { isAuthenticated, setShowAuthModal } = useAuthStore();
+  const unit = useUnitsStore((state) => state.unit);
 
   useEffect(() => {
     let isMounted = true;
@@ -225,7 +228,7 @@ export const SharedTripView: React.FC<SharedTripViewProps> = ({
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Distance</p>
             <p className="font-extrabold text-[16px] text-evergreen dark:text-grapefruit">
-              {route.distance >= 10 ? Math.round(route.distance) : route.distance.toFixed(1)} km
+              {formatDistance(route.distance, unit)}
             </p>
           </div>
           <div className="h-7 w-[1px] bg-slate-200 dark:bg-slate-700" />
@@ -336,7 +339,7 @@ export const SharedTripView: React.FC<SharedTripViewProps> = ({
                     <span className="text-slate-400 font-medium">Leg {idx + 1}</span>
                     {legDist ? (
                       <span className="font-bold text-evergreen dark:text-grapefruit bg-evergreen/10 dark:bg-grapefruit/10 px-2 py-0.5 rounded-full border border-evergreen/20 dark:border-grapefruit/20">
-                        {legDist >= 10 ? Math.round(legDist) : legDist.toFixed(1)} km
+                        {formatDistance(legDist, unit)}
                         {legDur ? ` • ${Math.round(legDur)} min` : ''}
                       </span>
                     ) : null}
