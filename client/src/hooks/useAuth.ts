@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { authApi } from '../api/endpoints';
+import { readApiError } from '../api/errors';
 import { useAuthStore } from '../store/authStore';
 
 export const useAuth = () => {
@@ -15,8 +16,7 @@ export const useAuth = () => {
       setAuth(response.data.user, response.data.token);
       return true;
     } catch (err: unknown) {
-      const error = err as { response?: { data?: { error?: string } } };
-      setError(error.response?.data?.error || 'Login failed');
+      setError(readApiError(err, 'Login failed'));
       return false;
     } finally {
       setLoading(false);
@@ -31,8 +31,7 @@ export const useAuth = () => {
       setAuth(response.data.user, response.data.token);
       return true;
     } catch (err: unknown) {
-      const error = err as { response?: { data?: { error?: string } } };
-      setError(error.response?.data?.error || 'Registration failed');
+      setError(readApiError(err, 'Registration failed'));
       return false;
     } finally {
       setLoading(false);

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { checkinApi } from '../../api/endpoints';
+import { readApiError } from '../../api/errors';
 import type { Checkin } from '../../types';
 import { Car, MapPin, Copy, Check, X, Loader2, Navigation, Clock, Share2 } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -34,8 +35,7 @@ export const CheckinModal: React.FC<CheckinModalProps> = ({ isOpen, onClose }) =
           const response = await checkinApi.createCheckin({ latitude, longitude });
           setCheckinData(response.data);
         } catch (err: unknown) {
-          const errorObj = err as { response?: { data?: { error?: string } }; customMessage?: string; message?: string };
-          setError(errorObj?.response?.data?.error || errorObj?.customMessage || errorObj?.message || 'Failed to submit location check-in.');
+          setError(readApiError(err, 'Failed to submit location check-in.'));
         } finally {
           setLoading(false);
         }

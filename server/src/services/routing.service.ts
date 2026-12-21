@@ -1,6 +1,26 @@
 import { randomUUID } from 'node:crypto';
 import polyline from '@mapbox/polyline';
 
+export class RoutingError extends Error {
+  constructor(readonly code: string, readonly status: number, detail: string) {
+    super(detail);
+    this.name = 'RoutingError';
+  }
+}
+
+// Valhalla error_code → our code. Full list: https://valhalla.github.io/valhalla/api/turn-by-turn/api-reference/#http-status-codes-and-conversion-errors
+const VALHALLA_ERRORS: Record<number, { code: string; status: number }> = {
+  150: { code: 'invalid_route_input', status: 400 }, // too many locations
+  154: { code: 'route_too_long', status: 422 },
+  171: { code: 'point_not_on_road', status: 422 },
+  442: { code: 'no_route', status: 422 },
+};
+
+const toRoutingError = (valhallaCode: unknown, detail: string): RoutingError => {
+  const known = typeof valhallaCode === 'number' ? VALHALLA_ERRORS[valhallaCode] : undefined;
+  return known ? new RoutingError(known.code, known.status, detail) : new RoutingError('no_route', 422, detail);
+};
+
 export interface Waypoint {
   lat: number;
   lon: number;
@@ -108,22 +128,24 @@ export const fetchValhallaRoute = async (waypoints: Waypoint[], costing: string 
         directions_options: { units: 'kilometers' }
       }),
     });
-  } catch (err: any) {
-    if (err.name === 'TimeoutError' || err.name === 'AbortError') {
-      throw new Error('Routing calculation timed out (exceeded 45s). Please try shorter distances or fewer stops for walk/cycle mode.');
+  } catch (err: unknown) {
+    const name = (err as { name?: string })?.name;
+    if (name === 'TimeoutError' || name === 'AbortError') {
+      throw new RoutingError('routing_timeout', 504, 'Valhalla timed out');
     }
-    throw new Error('Valhalla routing engine is unreachable. Please ensure the container is running on port 5005.');
+    throw new RoutingError('routing_unavailable', 503, 'Valhalla unreachable');
   }
 
   if (!response.ok) {
-    const errData = await response.json().catch(() => ({}));
-    throw new Error(`Valhalla Error: ${errData.error || response.statusText}`);
+    const errData = (await response.json().catch(() => ({}))) as { error_code?: number; error?: string };
+    if (response.status >= 500) throw new RoutingError('routing_unavailable', 503, errData.error ?? 'Valhalla 5xx');
+    throw toRoutingError(errData.error_code, errData.error ?? 'Valhalla 4xx');
   }
 
   const data = await response.json();
   
   if (!data.trip || !data.trip.legs || data.trip.legs.length === 0) {
-    throw new Error('No route found between these points');
+    throw new RoutingError('no_route', 422, 'Empty trip');
   }
 
   // Valhalla returns a shape per leg. Decode (precision 6) and combine them.

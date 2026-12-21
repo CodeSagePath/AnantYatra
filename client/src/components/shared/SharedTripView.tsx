@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { routeApi } from '../../api/endpoints';
+import { readApiError } from '../../api/errors';
 import type { Route } from '../../types';
 import { Navigation, Clock, Share2, Compass, AlertCircle, X, Check, Car, Bike, Footprints, Truck, Calendar, Lock, Edit3, Copy } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -48,10 +49,8 @@ export const SharedTripView: React.FC<SharedTripViewProps> = ({
       })
       .catch((err: unknown) => {
         if (isMounted) {
-          const errorMsg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
           setError(
-            errorMsg ||
-              'This shared trip link is invalid or has been removed.'
+            readApiError(err, 'This shared trip link is invalid or has been removed.')
           );
         }
       })

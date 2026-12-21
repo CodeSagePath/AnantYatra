@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { routeApi } from '../api/endpoints';
+import { readApiError } from '../api/errors';
 import type { Waypoint, Route } from '../types';
 import { AxiosError } from 'axios';
 import { isPerformanceProfilingEnabled } from '../utils/performance';
@@ -130,12 +131,7 @@ export const useRoute = () => {
     } catch (err: unknown) {
       if (controller.signal.aborted || (err instanceof AxiosError && err.code === 'ERR_CANCELED')) return;
       if (requestId !== routeRequestId.current) return;
-      if (err instanceof AxiosError) {
-        const serverErr = err?.response?.data?.error;
-        setError(serverErr || err.message || 'Failed to calculate route');
-      } else {
-        setError('Failed to calculate route');
-      }
+      setError(readApiError(err, 'Failed to calculate route'));
     } finally {
       if (requestId === routeRequestId.current) {
         activeRouteRequest.current = null;

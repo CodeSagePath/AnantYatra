@@ -5,6 +5,7 @@ import { reverseGeocode } from '../services/search.service.js';
 import { locationLogger } from '../utils/logger.js';
 import { isValidCoordinate } from '../utils/route-input.js';
 import { displayNameFromEmail, isPlausibleShareToken, newShareToken } from '../utils/share.js';
+import { sendError } from '../utils/api-error.js';
 
 const prisma = new PrismaClient();
 
@@ -20,7 +21,7 @@ export const createCheckin = async (req: AuthRequest, res: Response) => {
     const latNum = Number(latitude);
     const lngNum = Number(longitude);
     if (!isValidCoordinate(latNum, lngNum)) {
-      return res.status(400).json({ errorCode: 'invalid_coordinates' });
+      return sendError(res, 400, 'invalid_coordinates');
     }
     const resolvedAddress = address || (await reverseGeocode(latNum, lngNum));
 
@@ -47,8 +48,8 @@ export const createCheckin = async (req: AuthRequest, res: Response) => {
 
     res.status(201).json(checkin);
   } catch (error: unknown) {
-    const errObj = error as { message?: string };
-    res.status(500).json({ error: errObj.message || 'Failed to record check-in' });
+    console.error('checkin failed', error);
+    return sendError(res, 500, 'internal_error');
   }
 };
 
@@ -78,7 +79,7 @@ export const getSharedCheckin = async (req: Request, res: Response) => {
   try {
     const shareToken = req.params.shareToken;
     if (!isPlausibleShareToken(shareToken)) {
-      return res.status(404).json({ errorCode: 'share_link_not_found' });
+      return sendError(res, 404, 'share_link_not_found');
     }
 
     const checkin = await prisma.checkin.findUnique({
@@ -87,7 +88,7 @@ export const getSharedCheckin = async (req: Request, res: Response) => {
     });
 
     if (!checkin) {
-      return res.status(404).json({ errorCode: 'share_link_not_found' });
+      return sendError(res, 404, 'share_link_not_found');
     }
 
     return res.json({
@@ -99,8 +100,9 @@ export const getSharedCheckin = async (req: Request, res: Response) => {
       createdAt: checkin.createdAt,
       user: { name: displayNameFromEmail(checkin.user?.email) },
     });
-  } catch {
-    return res.status(500).json({ errorCode: 'shared_checkin_failed' });
+  } catch (error: unknown) {
+    console.error('shared checkin failed', error);
+    return sendError(res, 500, 'internal_error');
   }
 };
 
