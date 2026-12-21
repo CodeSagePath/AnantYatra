@@ -93,7 +93,7 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
-    }, 350);
+    }, 700);
 
     return () => {
       clearTimeout(id);
