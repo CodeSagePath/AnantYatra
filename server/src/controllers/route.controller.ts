@@ -3,6 +3,7 @@ import { PrismaClient, Route } from '@prisma/client';
 import { AuthRequest } from '../middleware/auth.middleware.js';
 import { fetchValhallaRoute, PlannerRouteAlternative } from '../services/routing.service.js';
 import { createAiTripPlan } from '../services/ai-planning.service.js';
+import { readCosting, readWaypoints } from '../utils/route-input.js';
 
 const prisma = new PrismaClient();
 
@@ -52,46 +53,40 @@ const readPlannerErrorCode = (error: unknown): string => {
   return 'ai_plan_failed';
 };
 
+let aiPlanRunning = false;
+
 export const createAiPlan = async (req: Request, res: Response) => {
   const payload = req.body as {
     request?: Record<string, unknown>;
-    waypoints?: Array<{ lat: number; lon: number; name?: string }>;
+    waypoints?: unknown;
   };
-  if (
-    !payload?.request ||
-    !Array.isArray(payload.waypoints) ||
-    payload.waypoints.length < 2 ||
-    payload.waypoints.some(
-      (point) =>
-        !Number.isFinite(point?.lat) ||
-        !Number.isFinite(point?.lon) ||
-        point.lat < -90 || point.lat > 90 ||
-        point.lon < -180 || point.lon > 180,
-    )
-  ) {
+  const waypoints = readWaypoints(payload?.waypoints);
+  if (!payload?.request || !waypoints) {
     return res.status(400).json({ errorCode: 'invalid_ai_plan_input' });
   }
 
+  if (aiPlanRunning) {
+    return res.status(429).json({ errorCode: 'ai_planner_busy' });
+  }
+  aiPlanRunning = true;
   try {
-    const waypoints = payload.waypoints.map((point, index) => ({
-      ...point,
-      name: point.name?.trim() || `Waypoint ${index + 1}`,
-    }));
     const result = await createAiTripPlan(payload.request, waypoints);
     return res.json(result);
   } catch (error: unknown) {
     const errorCode = readPlannerErrorCode(error);
     const status = errorCode === 'unsupported_trip_mode' ? 400 : 422;
     return res.status(status).json({ errorCode });
+  } finally {
+    aiPlanRunning = false;
   }
 };
 
 export const calculatePublicRoute = async (req: Request, res: Response) => {
   try {
-    const { waypoints, costing } = req.body;
-    
-    if (!waypoints || !Array.isArray(waypoints) || waypoints.length < 2) {
-      return res.status(400).json({ error: 'At least 2 waypoints required' });
+    const waypoints = readWaypoints(req.body?.waypoints);
+    const costing = readCosting(req.body?.costing);
+    if (!waypoints || !costing) {
+      return res.status(400).json({ errorCode: 'invalid_route_input' });
     }
 
     const routingStartedAt = performance.now();
@@ -115,21 +110,22 @@ export const createRoute = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ error: 'Unauthorized: Authentication required' });
     }
 
-    const { name, waypoints, costing } = req.body;
-
-    if (!name || !waypoints || !Array.isArray(waypoints) || waypoints.length < 2) {
-      return res.status(400).json({ error: 'Name and at least 2 waypoints required' });
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 120) : '';
+    const waypoints = readWaypoints(req.body?.waypoints);
+    const costing = readCosting(req.body?.costing);
+    if (!name || !waypoints || !costing) {
+      return res.status(400).json({ errorCode: 'invalid_route_input' });
     }
 
     // Calculate the route using Valhalla
-    const routeData = await fetchValhallaRoute(waypoints, costing || 'auto');
+    const routeData = await fetchValhallaRoute(waypoints, costing);
 
     // Save to database
     const newRoute = await prisma.route.create({
       data: {
         name,
         userId,
-        costing: costing || 'auto',
+        costing,
         waypoints: JSON.stringify(waypoints), // Store original waypoints
         routeData: JSON.stringify(routeData), // Store calculated polyline, distance, duration, legDistances
       },
@@ -172,10 +168,12 @@ export const updateRoute = async (req: AuthRequest, res: Response) => {
     }
 
     const id = req.params.id as string;
-    const { name, waypoints, costing } = req.body;
-
-    if (!waypoints || !Array.isArray(waypoints) || waypoints.length < 2) {
-      return res.status(400).json({ error: 'At least 2 waypoints required' });
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 120) : '';
+    const waypoints = readWaypoints(req.body?.waypoints);
+    const costingInput = req.body?.costing;
+    const costing = costingInput === undefined ? undefined : readCosting(costingInput);
+    if (!waypoints || (costingInput !== undefined && !costing)) {
+      return res.status(400).json({ errorCode: 'invalid_route_input' });
     }
 
     const existing = await prisma.route.findFirst({ where: { id, userId } });
