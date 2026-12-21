@@ -8,6 +8,7 @@ import dataRoutes from './routes/data.routes.js';
 import coverageRoutes from './routes/coverage.routes.js';
 import sharePreviewRoutes from './routes/share-preview.routes.js';
 import { loggerMiddleware } from './middleware/logger.middleware.js';
+import { prisma } from './prisma.js';
 
 /** Comma-separated list, e.g. "http://localhost:5173". Empty in production: same-origin needs no CORS. */
 const readAllowedOrigins = (): string[] =>
@@ -34,8 +35,13 @@ export const createApp = () => {
   app.use('/api/checkins', checkinRoutes);
   app.use('/api/share-preview', sharePreviewRoutes);
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ status: 'OK', message: 'MVC Route Planner Backend Running' });
+  app.get('/api/health', async (_req, res) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      res.json({ status: 'OK', message: 'MVC Route Planner Backend Running' });
+    } catch {
+      res.status(503).json({ status: 'DEGRADED', errorCode: 'database_unavailable' });
+    }
   });
 
   return app;

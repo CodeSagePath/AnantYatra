@@ -95,6 +95,15 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToggleForm })
         </Button>
       </form>
 
+      {import.meta.env.VITE_DEMO_TRIP_URL && (
+        <a
+          href={import.meta.env.VITE_DEMO_TRIP_URL}
+          className="block mt-3 text-center text-[13px] underline text-slate-600 dark:text-slate-300"
+        >
+          Just looking? See a sample trip — no account needed
+        </a>
+      )}
+
       <p className="mt-6 text-center text-xs font-medium text-slate-500 dark:text-slate-400">
         Don&apos;t have an account?{' '}
         <button type="button" onClick={onToggleForm} className="font-bold text-evergreen dark:text-grapefruit hover:underline transition-colors">

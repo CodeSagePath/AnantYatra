@@ -14,7 +14,7 @@
 
 AnantYatra (Infinite Journeys) is a full-stack, map-first route planning platform designed for calculating complex multi-stop road trips without artificial waypoint limits. It combines a responsive floating interface with a self-hosted C++ Valhalla routing engine for high-performance navigation across multiple vehicle transport modes.
 
-**Live Application**: [anantyatra.codesagepath.dev](https://anantyatra.codesagepath.dev/)
+**Live Application**: [anantyatra.codesagepath.dev](https://anantyatra.codesagepath.dev/) · **Privacy**: [privacy.html](https://anantyatra.codesagepath.dev/privacy.html) · **Credits**: [attribution.html](https://anantyatra.codesagepath.dev/attribution.html)
 
 ---
 
@@ -46,6 +46,19 @@ AnantYatra (Infinite Journeys) is a full-stack, map-first route planning platfor
 ---
 
 ## Architecture & Tech Stack
+
+```mermaid
+flowchart LR
+  U[Browser / installed PWA<br/>React 19 · Vite · Leaflet · Zustand] -->|static files| N[nginx<br/>VPS1]
+  U -->|map tiles| T[(tile.openstreetmap.org)]
+  N -->|/api| A[Express 5 API<br/>pm2 · Node]
+  A --> D[(SQLite via Prisma<br/>users · trips · check-ins)]
+  A -->|/route| V[Valhalla in Docker<br/>self-hosted OSM tiles]
+  A -->|search| M[(Photon / Nominatim<br/>public OSM)]
+  A -.->|experimental, off by default| P[Python planner<br/>+ llama.cpp]
+  B[Bots: WhatsApp / Telegram] -->|share URL| N
+  N -->|preview bots only| A
+```
 
 ### Frontend
 - **Framework**: React 19, TypeScript, Vite
@@ -107,10 +120,10 @@ Navigate to the server directory, install dependencies, configure environment va
 cd server
 npm install
 cp .env.example .env
-npx prisma db push
+npx prisma migrate deploy
 npm run dev
 ```
-The backend API server will listen on `http://localhost:5005`.
+The backend API server will listen on `http://localhost:5000`.
 
 ---
 
@@ -131,15 +144,20 @@ Open `http://localhost:5173` in your browser to access the application.
 
 ### Backend Server (`server/.env`)
 ```env
-PORT=5005
-DATABASE_URL="file:./dev.db"
+PORT=5000
+DATABASE_URL="file:./db/anantyatra.db"
 JWT_SECRET="your_secure_jwt_secret"
 ROUTING_HOST="http://localhost:5005"
 ```
 
 ### Frontend Client (`client/.env`)
 ```env
-VITE_API_URL="http://localhost:5005"
+VITE_API_URL="http://localhost:5000/api"
+```
+
+### Tests
+```bash
+cd server && npm test
 ```
 
 ---
@@ -160,6 +178,19 @@ For Linux VPS deployments (using PM2 and Nginx), helper scripts are provided in 
   ```bash
   ./docker-valhalla.sh
   ```
+
+---
+
+## Privacy & Data Credits
+
+- **Privacy**: [privacy.html](https://anantyatra.codesagepath.dev/privacy.html) — Auto check-in is off by default, check-ins expire after 30 days, and no tracking scripts or ads are used.
+- **Data & credits**: [attribution.html](https://anantyatra.codesagepath.dev/attribution.html) — Map data © OpenStreetMap contributors (ODbL), routing by Valhalla, place search by Photon & Nominatim.
+
+## What I'd Do Next
+
+- Expand coverage regions further as disk capacity allows, paired with monthly automated geofabrik rebuilds.
+- Collect real-world trip duration feedback (`feat-006` Part B) to refine regional ETA calibration factors.
+- Evaluate offline-friendly saved places (`feat-002` Part B) and verified AI trip planning (`feat-010`).
 
 ---
 

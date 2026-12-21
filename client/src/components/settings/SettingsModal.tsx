@@ -83,6 +83,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                 <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                   When on, AnantYatra saves your location while the app is open (on open and every 30 minutes) so you can see your trail and share check-ins. Off by default. Saved locations are deleted after 30 days.
                 </p>
+                <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  <a href="/privacy.html" target="_blank" rel="noopener" className="underline hover:text-evergreen dark:hover:text-grapefruit">Full privacy page</a>
+                  {' · '}
+                  <a href="/attribution.html" target="_blank" rel="noopener" className="underline hover:text-evergreen dark:hover:text-grapefruit">Data &amp; credits</a>
+                </p>
                 <button 
                   onClick={() => setShowPrivacyPolicy(!showPrivacyPolicy)}
                   className="mt-2 text-[11px] font-semibold text-evergreen dark:text-grapefruit hover:underline"
@@ -100,7 +105,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                   Privacy & Data Collection
                 </div>
                 <p>
-                  <strong>1. Data Collection:</strong> When "Auto-share Location" is enabled, AnantYatra automatically collects your device's GPS coordinates and timestamp each time you launch or log into the application.
+                  <strong>1. Data Collection:</strong> Auto-share Location is off by default. Only when you enable it, AnantYatra saves your device's GPS coordinates while the app is open (on open and every 30 minutes).
                 </p>
                 <p>
                   <strong>2. Purpose:</strong> This data is used solely to provide real-time location tracking features and historical check-in visualization.
