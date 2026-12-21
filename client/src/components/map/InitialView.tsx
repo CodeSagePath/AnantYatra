@@ -34,3 +34,4 @@ export const InitialView = ({ skip }: { skip: boolean }) => {
 
   return null;
 };
+
