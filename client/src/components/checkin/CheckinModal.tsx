@@ -172,6 +172,18 @@ export const CheckinModal: React.FC<CheckinModalProps> = ({ isOpen, onClose }) =
                     </>
                   )}
                 </Button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!checkinData) return;
+                    const res = await checkinApi.updateShareSettings(checkinData.id, { enabled: false });
+                    setCheckinData({ ...checkinData, ...res.data });
+                  }}
+                  disabled={checkinData?.shareEnabled === false}
+                  className="text-[12px] underline text-slate-500 disabled:opacity-50"
+                >
+                  {checkinData?.shareEnabled === false ? 'Link switched off' : 'Stop sharing'}
+                </button>
               </div>
             </div>
 

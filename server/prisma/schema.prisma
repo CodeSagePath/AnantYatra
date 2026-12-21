@@ -26,8 +26,10 @@ model Route {
   routeData  String   // JSON string storing {polyline: [number, number][], distance: number, duration: number}
   costing    String   @default("auto")
   options    String?  // JSON RouteOptions (feat-005). NULL for trips saved before this feature
-  shareToken String   @unique @default(cuid())
-  createdAt  DateTime @default(now())
+  shareToken     String    @unique @default(cuid())
+  shareEnabled   Boolean   @default(true)
+  shareExpiresAt DateTime?
+  createdAt      DateTime  @default(now())
 }
 
 model Checkin {
@@ -37,7 +39,9 @@ model Checkin {
   latitude   Float
   longitude  Float
   address    String?
-  shareToken String   @unique @default(cuid())
-  createdAt  DateTime @default(now())
+  shareToken     String    @unique @default(cuid())
+  shareEnabled   Boolean   @default(true)
+  shareExpiresAt DateTime?
+  createdAt      DateTime  @default(now())
 }
 

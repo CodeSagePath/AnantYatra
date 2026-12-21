@@ -7,7 +7,7 @@ import { WaypointInput } from './WaypointInput';
 import { useAuthStore } from '../../store/authStore';
 import { useUnitsStore } from '../../store/unitsStore';
 import { formatDistance, formatDistanceExact } from '../../utils/units';
-import { routeApi } from '../../api/endpoints';
+import { routeApi, type ShareSettings } from '../../api/endpoints';
 import { SaveModal } from './SaveModal';
 import { TripScheduleBar } from './TripScheduleBar';
 import { DatePropagationModal, type PropagationModalType } from './DatePropagationModal';
@@ -18,6 +18,7 @@ import { NO_AVOIDS } from '../../utils/routeAlternatives';
 import { ETA_DISCLAIMER, formatTripTime } from '../../utils/eta';
 import { useDirections } from '../../hooks/useDirections';
 import { DirectionsPanel, VoiceGuidanceToggle } from './DirectionsPanel';
+import { ShareControls } from './ShareControls';
 
 const LazyExportModal = React.lazy(() => import('../export/ExportModal').then((module) => ({ default: module.ExportModal })));
 
@@ -457,6 +458,9 @@ export const WaypointList: React.FC<WaypointListProps> = ({
       showToast('Share link copied to clipboard!');
     }
   };
+
+  const handleShareSettingsChanged = (routeId: string, settings: ShareSettings) =>
+    setSavedRoutes(prev => prev.map(r => (r.id === routeId ? { ...r, ...settings } : r)));
 
   const validWaypoints = slots.map(s => s.waypoint).filter(Boolean) as Waypoint[];
   const validCount = validWaypoints.length;
@@ -947,7 +951,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                     </h4>
                     <div className="flex items-center gap-1 shrink-0">
                       {/* Share Button */}
-                      {saved.shareToken && (
+                      {saved.shareToken && saved.shareEnabled !== false && (
                         <button
                           onClick={() => handleCopyShareLink(saved.shareToken, saved.id)}
                           className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-evergreen dark:hover:text-grapefruit hover:bg-slate-200/60 dark:hover:bg-slate-700/60 rounded-xl transition-colors"
@@ -974,6 +978,8 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                     <span>•</span>
                     <span>{createdDate}</span>
                   </div>
+
+                  <ShareControls route={saved} onChange={handleShareSettingsChanged} />
 
                   <Button
                     size="sm"

@@ -5,6 +5,7 @@ import { reverseGeocode } from '../services/search.service.js';
 import { locationLogger } from '../utils/logger.js';
 import { isValidCoordinate } from '../utils/route-input.js';
 import { displayNameFromEmail, isPlausibleShareToken, newShareToken } from '../utils/share.js';
+import { isShareActive } from '../utils/share-settings.js';
 import { sendError } from '../utils/api-error.js';
 
 export const createCheckin = async (req: AuthRequest, res: Response) => {
@@ -85,7 +86,7 @@ export const getSharedCheckin = async (req: Request, res: Response) => {
       include: { user: { select: { email: true } } },
     });
 
-    if (!checkin) {
+    if (!checkin || !isShareActive(checkin, new Date())) {
       return sendError(res, 404, 'share_link_not_found');
     }
 

@@ -18,6 +18,9 @@ const MESSAGES: Record<string, string> = {
   invalid_ai_plan_input: 'Please add at least 2 valid stops before planning.',
   ai_planner_busy: 'The trip planner is busy with another request. Please try again in a moment.',
   share_link_not_found: 'Shared link is invalid or has been removed.',
+  auth_required: 'Please sign in to continue.',
+  not_found: 'Item not found.',
+  nothing_to_update: 'Please choose at least one setting to update.',
   internal_error: 'Something went wrong. Please try again.',
 };
 

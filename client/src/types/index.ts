@@ -75,6 +75,8 @@ export interface Route {
   startDate?: string;
   endDate?: string;
   shareToken?: string;
+  shareEnabled?: boolean;
+  shareExpiresAt?: string | null;
   userId?: string;
   user?: {
     id?: string;
@@ -151,6 +153,8 @@ export interface Checkin {
   longitude: number;
   address?: string;
   shareToken: string;
+  shareEnabled?: boolean;
+  shareExpiresAt?: string | null;
   createdAt: string;
   user?: {
     id?: string;

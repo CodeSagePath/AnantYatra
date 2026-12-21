@@ -16,6 +16,13 @@ export const searchApi = {
   batchStates: (coordinates: { lat: number; lon: number }[]) => apiClient.post<Record<number, string>>('/search/states', { coordinates }),
 };
 
+export interface ShareSettings {
+  shareToken: string;
+  shareEnabled: boolean;
+  shareExpiresAt: string | null;
+}
+export type ShareSettingsInput = { enabled?: boolean; expiresInDays?: number | 'never' };
+
 export const routeApi = {
   calculateRoute: (data: Record<string, unknown>, signal?: AbortSignal) =>
     apiClient.post<Route>('/routes/calculate', data, { signal }),
@@ -26,6 +33,8 @@ export const routeApi = {
   updateSavedRoute: (id: string, data: { name?: string; waypoints: unknown[]; costing?: string; options?: RouteOptions }) => apiClient.put<Route>(`/routes/${id}`, data),
   deleteSavedRoute: (id: string) => apiClient.delete<{ message: string }>(`/routes/${id}`),
   getSharedRoute: (shareToken: string) => apiClient.get<Route>(`/routes/share/${shareToken}`),
+  updateShareSettings: (id: string, data: ShareSettingsInput) => apiClient.put<ShareSettings>(`/routes/${id}/share`, data),
+  regenerateShareLink: (id: string) => apiClient.post<ShareSettings>(`/routes/${id}/share/regenerate`),
 };
 
 export const checkinApi = {
@@ -34,6 +43,8 @@ export const checkinApi = {
   getMyCheckins: () => apiClient.get<Checkin[]>('/checkins/my'),
   getAdminCheckins: () => apiClient.get<Checkin[]>('/checkins/admin'),
   getSharedCheckin: (shareToken: string) => apiClient.get<Checkin>(`/checkins/share/${shareToken}`),
+  updateShareSettings: (id: string, data: ShareSettingsInput) => apiClient.put<ShareSettings>(`/checkins/${id}/share`, data),
+  regenerateShareLink: (id: string) => apiClient.post<ShareSettings>(`/checkins/${id}/share/regenerate`),
 };
 
 export const coverageApi = {
