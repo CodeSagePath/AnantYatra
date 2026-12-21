@@ -16,6 +16,8 @@ import { TripPlannerPanel } from './TripPlannerPanel';
 import { RouteChoices } from './RouteChoices';
 import { NO_AVOIDS } from '../../utils/routeAlternatives';
 import { ETA_DISCLAIMER, formatTripTime } from '../../utils/eta';
+import { useDirections } from '../../hooks/useDirections';
+import { DirectionsPanel, VoiceGuidanceToggle } from './DirectionsPanel';
 
 const LazyExportModal = React.lazy(() => import('../export/ExportModal').then((module) => ({ default: module.ExportModal })));
 
@@ -458,6 +460,8 @@ export const WaypointList: React.FC<WaypointListProps> = ({
 
   const validWaypoints = slots.map(s => s.waypoint).filter(Boolean) as Waypoint[];
   const validCount = validWaypoints.length;
+  const [showDirections, setShowDirections] = useState(false);
+  const directions = useDirections(currentRoute, validWaypoints, costing, showDirections);
 
   const defaultTripName =
     validWaypoints.length >= 2
@@ -803,6 +807,33 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                   </p>
                   <p className="text-[10px] text-slate-400 dark:text-slate-500" title={ETA_DISCLAIMER}>estimate · no live traffic</p>
                 </div>
+              </div>
+            )}
+
+            {currentRoute && (
+              <button
+                type="button"
+                onClick={() => setShowDirections((open) => !open)}
+                aria-expanded={showDirections}
+                className="w-full h-10 rounded-2xl border border-slate-200 dark:border-slate-700 text-[12px] font-semibold"
+              >
+                {showDirections ? 'Hide directions' : 'Directions'}
+              </button>
+            )}
+            {currentRoute && showDirections && (
+              <div className="max-h-[40vh] overflow-y-auto custom-scrollbar">
+                <DirectionsPanel
+                  legManeuvers={directions.legManeuvers}
+                  waypoints={validWaypoints}
+                  loading={directions.loading}
+                  error={directions.error}
+                >
+                  <VoiceGuidanceToggle
+                    legManeuvers={directions.legManeuvers}
+                    polyline={directions.polyline}
+                    costing={costing}
+                  />
+                </DirectionsPanel>
               </div>
             )}
 

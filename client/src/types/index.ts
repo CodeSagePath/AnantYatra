@@ -43,6 +43,16 @@ export interface RouteAlternative {
   choice: number;
 }
 
+export interface RouteManeuver {
+  instruction: string;
+  verbalInstruction: string;
+  distanceKm: number;
+  timeSeconds: number;
+  type: number;
+  beginShapeIndex: number;
+  streetNames?: string[];
+}
+
 export interface Route {
   id: string;
   name: string;
@@ -53,6 +63,7 @@ export interface Route {
   legDistances?: number[];
   legDurations?: number[];
   eta?: EtaEstimate;
+  legManeuvers?: RouteManeuver[][];
   alternatives?: RouteAlternative[];
   options?: RouteOptions;
   costing?: string;

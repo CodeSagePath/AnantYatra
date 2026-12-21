@@ -8,6 +8,7 @@ import { planRoute } from '../services/route-planner.service.js';
 import { createAiTripPlan } from '../services/ai-planning.service.js';
 import { readCosting, readWaypoints } from '../utils/route-input.js';
 import { readRouteOptions } from '../utils/route-options.js';
+import { readDirectionsRequest } from '../utils/directions-input.js';
 import { displayNameFromEmail, isPlausibleShareToken, newShareToken } from '../utils/share.js';
 import { sendError } from '../utils/api-error.js';
 
@@ -107,7 +108,8 @@ export const calculatePublicRoute = async (req: Request, res: Response) => {
     }
 
     const routingStartedAt = performance.now();
-    const routeData = await planRoute(waypoints, costing, readRouteOptions(req.body?.options));
+    const options = { ...readRouteOptions(req.body?.options), directions: readDirectionsRequest(req) };
+    const routeData = await planRoute(waypoints, costing, options);
     if (process.env.NODE_ENV !== 'production' || process.env.PERFORMANCE_LOGS === 'true') {
       console.info(`[performance] route engine and response preparation: ${(performance.now() - routingStartedAt).toFixed(0)} ms`);
     }
