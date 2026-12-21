@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import polyline from '@mapbox/polyline';
 import { EtaEstimate, etaFor } from './eta.service.js';
+import { DirectionsRequest } from '../utils/directions-input.js';
 
 export class RoutingError extends Error {
   constructor(readonly code: string, readonly status: number, detail: string) {
@@ -47,12 +48,23 @@ export interface PlannerRouteAlternative {
   extensions: { attributionText: string; sourceUri: string };
 }
 
+export interface RouteManeuver {
+  instruction: string;
+  verbalInstruction: string;
+  distanceKm: number;
+  timeSeconds: number;
+  type: number;            // Valhalla maneuver type enum
+  beginShapeIndex: number; // index into the WHOLE route polyline (legs already joined)
+  streetNames?: string[];
+}
+
 export interface RouteOptions {
   avoidTolls: boolean;
   avoidHighways: boolean;
   avoidFerries: boolean;
   alternates: number;        // extra routes wanted (0–2); only used with exactly 2 stops
   chosenAlternative: number; // 0 = Valhalla's best route; 1–2 = the alternate the user picked
+  directions?: DirectionsRequest;
 }
 
 export const DEFAULT_ROUTE_OPTIONS: RouteOptions = {
@@ -70,6 +82,7 @@ export interface RouteGeometry {
   legDistances: number[];
   legDurations: number[];
   eta?: EtaEstimate;
+  legManeuvers?: RouteManeuver[][];
 }
 
 export interface RouteAlternative extends RouteGeometry {
@@ -85,6 +98,7 @@ export interface RouteResult {
   alternatives?: RouteAlternative[];
   options?: RouteOptions;
   eta?: EtaEstimate;
+  legManeuvers?: RouteManeuver[][];
   mode?: 'car' | 'motorcycle' | 'bicycle';
   engine: { name: string; version: string };
   snapshotId: string;
@@ -142,9 +156,20 @@ export const createPlannerRoute = (
   };
 };
 
+interface ValhallaManeuver {
+  instruction?: string;
+  verbal_pre_transition_instruction?: string;
+  length?: number;
+  time?: number;
+  type?: number;
+  begin_shape_index?: number;
+  street_names?: string[];
+}
+
 interface ValhallaLeg {
   shape: string;
   summary?: { length?: number; time?: number };
+  maneuvers?: ValhallaManeuver[];
 }
 
 interface ValhallaTrip {
@@ -196,7 +221,7 @@ export const buildValhallaRequest = (waypoints: Waypoint[], costing: string, opt
   return {
     locations: waypoints.map(({ lat, lon }) => ({ lat, lon })),
     costing,
-    directions_options: { units: 'kilometers' },
+    directions_options: { units: 'kilometers', ...(options.directions ? { language: options.directions.language } : {}) },
     ...(Object.keys(costingOptions).length > 0 ? { costing_options: costingOptions } : {}),
     ...(alternates > 0 ? { alternates } : {}),
   };
@@ -215,9 +240,30 @@ export const toRouteGeometry = (trip: ValhallaTrip): RouteGeometry => {
   };
 };
 
-const readAllRoutes = (data: ValhallaRouteResponse): RouteGeometry[] => [
-  toRouteGeometry(data.trip ?? {}),
-  ...(data.alternates ?? []).flatMap((alternate) => (alternate?.trip?.legs?.length ? [toRouteGeometry(alternate.trip)] : [])),
+const toManeuver = (maneuver: ValhallaManeuver, shapeOffset: number): RouteManeuver => {
+  const instruction = String(maneuver.instruction ?? '').trim();
+  return {
+    instruction,
+    verbalInstruction: String(maneuver.verbal_pre_transition_instruction ?? instruction).trim(),
+    distanceKm: Number(maneuver.length) || 0,
+    timeSeconds: Number(maneuver.time) || 0,
+    type: Number(maneuver.type) || 0,
+    beginShapeIndex: shapeOffset + (Number(maneuver.begin_shape_index) || 0),
+    ...(maneuver.street_names?.length ? { streetNames: maneuver.street_names } : {}),
+  };
+};
+
+/** Per-leg maneuvers; shape indexes shifted so they point into the joined polyline from toRouteGeometry. */
+export const readLegManeuvers = (trip: ValhallaTrip): RouteManeuver[][] => {
+  const legs = trip.legs ?? [];
+  const pointCounts = legs.map((leg) => polyline.decode(leg.shape, 6).length);
+  const offsets = pointCounts.map((_, index) => pointCounts.slice(0, index).reduce((sum, count) => sum + count, 0));
+  return legs.map((leg, index) => (leg.maneuvers ?? []).map((maneuver) => toManeuver(maneuver, offsets[index])));
+};
+
+const readAllTrips = (data: ValhallaRouteResponse): ValhallaTrip[] => [
+  data.trip ?? {},
+  ...(data.alternates ?? []).flatMap((alternate) => (alternate?.trip?.legs?.length ? [alternate.trip] : [])),
 ];
 
 /** The user's pick becomes the main route; the rest become alternatives, each tagged with its choice number. */
@@ -265,15 +311,22 @@ export const fetchValhallaRoute = async (
     throw new RoutingError('no_route', 422, 'Empty trip');
   }
 
+  const toGeometry = (trip: ValhallaTrip): RouteGeometry => ({
+    ...toRouteGeometry(trip),
+    ...(options.directions ? { legManeuvers: readLegManeuvers(trip) } : {}),
+  });
   const withEta = (geometry: RouteGeometry): RouteGeometry => ({
     ...geometry,
     eta: etaFor(geometry, costing, waypoints[0]),
   });
-  const picked = pickChosenRoute(readAllRoutes(data).map(withEta), options.chosenAlternative);
+  const picked = pickChosenRoute(readAllTrips(data).map(toGeometry).map(withEta), options.chosenAlternative);
+  const { directions: _directions, ...plainOptions } = options;
   const route: Omit<RouteResult, 'plannerRoute'> = {
     ...picked.main,
-    ...(picked.alternatives.length > 0 ? { alternatives: picked.alternatives } : {}),
-    options: { ...options, chosenAlternative: picked.choice },
+    ...(picked.alternatives.length > 0
+      ? { alternatives: picked.alternatives.map(({ legManeuvers: _unused, ...alternative }) => alternative) }
+      : {}),
+    options: { ...plainOptions, chosenAlternative: picked.choice },
     ...(toPlannerMode(costing) ? { mode: toPlannerMode(costing) } : {}),
     engine: { name: 'Valhalla', version: process.env.ROUTING_ENGINE_VERSION || 'unreported' },
     snapshotId: process.env.ROUTING_SNAPSHOT_ID || 'unconfigured',
@@ -285,5 +338,5 @@ export const fetchValhallaRoute = async (
   return { ...route, plannerRoute: createPlannerRoute(waypoints, route) };
 };
 
-/** Saved trips don't need the other routes; keeps the DB row small. */
-export const toStoredRoute = ({ alternatives: _alternatives, ...route }: RouteResult): RouteResult => route;
+/** Saved trips don't need the other routes or maneuvers; keeps the DB row small. */
+export const toStoredRoute = ({ alternatives: _alternatives, legManeuvers: _legManeuvers, ...route }: RouteResult): RouteResult => route;
