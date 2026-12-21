@@ -18,6 +18,7 @@ import { LogOut, UserCircle, X, Sun, Moon, Navigation, Shield, Settings, ArrowLe
 
 const MapView = lazy(() => import('./components/map/MapView').then((module) => ({ default: module.MapView })));
 const RoutePolyline = lazy(() => import('./components/map/RoutePolyline').then((module) => ({ default: module.RoutePolyline })));
+const AlternativeRoutes = lazy(() => import('./components/map/AlternativeRoutes').then((module) => ({ default: module.AlternativeRoutes })));
 const CarMarker = lazy(() => import('./components/map/CarMarker').then((module) => ({ default: module.CarMarker })));
 const CheckinModal = lazy(() => import('./components/checkin/CheckinModal').then((module) => ({ default: module.CheckinModal })));
 const AdminDashboardModal = lazy(() => import('./components/admin/AdminDashboardModal').then((module) => ({ default: module.AdminDashboardModal })));
@@ -31,6 +32,9 @@ function App() {
     currentRoute,
     costing,
     setCosting,
+    avoids,
+    setAvoids,
+    selectAlternative,
     loading: routeLoading,
     error,
     startDate,
@@ -344,6 +348,9 @@ function App() {
           isCollapsed={isMobileCollapsed}
           leftInsetPx={isDesktop ? (sharedTripToken ? 440 : isLeftModalOpen ? 420 : 0) : 0}
         >
+          {!sharedRouteData && currentRoute?.alternatives && (
+            <AlternativeRoutes alternatives={currentRoute.alternatives} onSelect={selectAlternative} />
+          )}
           {sharedRouteData ? (
             <RoutePolyline encodedPolyline={sharedRouteData.polyline} leftInsetPx={isDesktop ? 440 : 0} />
           ) : (
@@ -712,6 +719,9 @@ function App() {
             error={error}
             costing={costing}
             setCosting={setCosting}
+            avoids={avoids}
+            setAvoids={setAvoids}
+            onSelectAlternative={selectAlternative}
             startDate={startDate}
             endDate={endDate}
             isEndDateManuallySet={isEndDateManuallySet}
@@ -734,6 +744,7 @@ function App() {
                 if (saved.costing) {
                   setCosting(saved.costing);
                 }
+                if (saved.options) setAvoids({ avoidTolls: saved.options.avoidTolls, avoidHighways: saved.options.avoidHighways, avoidFerries: saved.options.avoidFerries });
                 if (saved.startDate) setStartDate(saved.startDate);
                 if (saved.endDate) setEndDate(saved.endDate);
               }
@@ -755,6 +766,7 @@ function App() {
             if (saved.waypoints) {
               loadSavedWaypoints(saved.waypoints);
               if (saved.costing) setCosting(saved.costing);
+              if (saved.options) setAvoids({ avoidTolls: saved.options.avoidTolls, avoidHighways: saved.options.avoidHighways, avoidFerries: saved.options.avoidFerries });
               if (saved.startDate) setStartDate(saved.startDate);
               if (saved.endDate) setEndDate(saved.endDate);
               setIsLeftModalOpen(true);

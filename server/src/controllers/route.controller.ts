@@ -2,10 +2,11 @@ import { Request, Response } from 'express';
 import { Route } from '@prisma/client';
 import { prisma } from '../prisma.js';
 import { AuthRequest } from '../middleware/auth.middleware.js';
-import { PlannerRouteAlternative, RoutingError } from '../services/routing.service.js';
+import { PlannerRouteAlternative, RoutingError, toStoredRoute } from '../services/routing.service.js';
 import { planRoute } from '../services/route-planner.service.js';
 import { createAiTripPlan } from '../services/ai-planning.service.js';
 import { readCosting, readWaypoints } from '../utils/route-input.js';
+import { readRouteOptions } from '../utils/route-options.js';
 import { displayNameFromEmail, isPlausibleShareToken, newShareToken } from '../utils/share.js';
 import { sendError } from '../utils/api-error.js';
 
@@ -45,6 +46,9 @@ const routeProvenance = (routeData: ParsedRouteData) => ({
   ...(routeData.plannerRoute ? { plannerRoute: routeData.plannerRoute } : {}),
   ...(routeData.provider ? { provider: routeData.provider } : {}),
 });
+
+const optionsField = (stored: string | null) =>
+  stored ? { options: readRouteOptions(parseJsonSafely<unknown>(stored, undefined)) } : {};
 
 const readPlannerErrorCode = (error: unknown): string => {
   if (error instanceof Error && error.message === 'unsupported_trip_mode') {
@@ -100,7 +104,7 @@ export const calculatePublicRoute = async (req: Request, res: Response) => {
     }
 
     const routingStartedAt = performance.now();
-    const routeData = await planRoute(waypoints, costing);
+    const routeData = await planRoute(waypoints, costing, readRouteOptions(req.body?.options));
     if (process.env.NODE_ENV !== 'production' || process.env.PERFORMANCE_LOGS === 'true') {
       console.info(`[performance] route engine and response preparation: ${(performance.now() - routingStartedAt).toFixed(0)} ms`);
     }
@@ -127,7 +131,7 @@ export const createRoute = async (req: AuthRequest, res: Response) => {
     }
 
     // Calculate the route using Valhalla
-    const routeData = await planRoute(waypoints, costing);
+    const routeData = await planRoute(waypoints, costing, readRouteOptions(req.body?.options));
 
     // Save to database
     const newRoute = await prisma.route.create({
@@ -137,7 +141,8 @@ export const createRoute = async (req: AuthRequest, res: Response) => {
         costing,
         shareToken: newShareToken(),
         waypoints: JSON.stringify(waypoints), // Store original waypoints
-        routeData: JSON.stringify(routeData), // Store calculated polyline, distance, duration, legDistances
+        routeData: JSON.stringify(toStoredRoute(routeData)), // Store calculated polyline, distance, duration, legDistances
+        options: JSON.stringify(routeData.options),
       },
     });
 
@@ -159,6 +164,7 @@ export const createRoute = async (req: AuthRequest, res: Response) => {
       legDistances: parsedRouteData.legDistances,
       legDurations: parsedRouteData.legDurations,
       ...routeProvenance(parsedRouteData),
+      ...optionsField(newRoute.options),
       costing: newRoute.costing,
       shareToken: newRoute.shareToken,
       userId: newRoute.userId,
@@ -191,7 +197,8 @@ export const updateRoute = async (req: AuthRequest, res: Response) => {
     }
 
     // Calculate updated route using Valhalla
-    const routeData = await planRoute(waypoints, costing || existing.costing || 'auto');
+    const options = readRouteOptions(req.body?.options ?? parseJsonSafely<unknown>(existing.options ?? '', undefined));
+    const routeData = await planRoute(waypoints, costing || existing.costing || 'auto', options);
 
     const updated = await prisma.route.update({
       where: { id },
@@ -199,7 +206,8 @@ export const updateRoute = async (req: AuthRequest, res: Response) => {
         ...(name ? { name } : {}),
         costing: costing || existing.costing || 'auto',
         waypoints: JSON.stringify(waypoints),
-        routeData: JSON.stringify(routeData),
+        routeData: JSON.stringify(toStoredRoute(routeData)),
+        options: JSON.stringify(routeData.options),
       },
     });
 
@@ -221,6 +229,7 @@ export const updateRoute = async (req: AuthRequest, res: Response) => {
       legDistances: parsedRouteData.legDistances,
       legDurations: parsedRouteData.legDurations,
       ...routeProvenance(parsedRouteData),
+      ...optionsField(updated.options),
       costing: updated.costing,
       shareToken: updated.shareToken,
       userId: updated.userId,
@@ -262,6 +271,7 @@ export const getAllRoutes = async (req: AuthRequest, res: Response) => {
         legDistances: parsedRouteData.legDistances,
         legDurations: parsedRouteData.legDurations,
         ...routeProvenance(parsedRouteData),
+        ...optionsField(route.options),
         costing: route.costing,
         shareToken: route.shareToken,
         userId: route.userId,
@@ -309,6 +319,7 @@ export const getSharedRoute = async (req: Request, res: Response) => {
       legDistances: parsedRouteData.legDistances,
       legDurations: parsedRouteData.legDurations,
       ...routeProvenance(parsedRouteData),
+      ...optionsField(route.options),
       costing: route.costing,
       shareToken: route.shareToken,
       user: { name: displayNameFromEmail(route.user?.email) },

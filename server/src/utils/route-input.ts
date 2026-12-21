@@ -60,7 +60,17 @@ export const readCosting = (value: unknown): string | undefined => {
   if (value === undefined || value === null || value === '') return 'auto';
   if (typeof value !== 'string') return undefined;
   const cleaned = value.trim().toLowerCase();
-  const normalised = cleaned === 'car' ? 'auto' : cleaned === 'walk' ? 'pedestrian' : cleaned;
+  const synonyms: Record<string, string> = {
+    car: 'auto',
+    drive: 'auto',
+    walk: 'pedestrian',
+    scooter: 'motor_scooter',
+    bike: 'motorcycle',
+    'two-wheeler': 'motorcycle',
+    '2-wheeler': 'motorcycle',
+    cycle: 'bicycle',
+  };
+  const normalised = synonyms[cleaned] ?? cleaned;
   return ALLOWED_COSTINGS.has(normalised) ? normalised : undefined;
 };
 
