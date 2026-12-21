@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { createAiPlan, createRoute, getAllRoutes, deleteRoute, calculatePublicRoute, updateRoute, getSharedRoute } from '../controllers/route.controller.js';
 import { regenerateShareToken, routeShareStore, updateShareSettings } from '../controllers/share-settings.controller.js';
+import { submitTripFeedback } from '../controllers/feedback.controller.js';
 import { authMiddleware, AuthRequest } from '../middleware/auth.middleware.js';
 import { rateLimit } from '../middleware/rate-limit.middleware.js';
 import { isAllowedUser, isHourInWindow, istHour, parseAllowedUsers, parseHourWindow } from '../utils/ai-planner-access.js';
@@ -46,5 +47,6 @@ router.put('/:id', authMiddleware, updateRoute);
 router.delete('/:id', authMiddleware, deleteRoute);
 router.put('/:id/share', authMiddleware, updateShareSettings(routeShareStore));
 router.post('/:id/share/regenerate', authMiddleware, regenerateShareToken(routeShareStore));
+router.post('/:id/feedback', authMiddleware, rateLimit('feedback', { windowMs: 60 * 60_000, max: 20 }), submitTripFeedback);
 
 export default router;

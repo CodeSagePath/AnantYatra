@@ -19,6 +19,7 @@ import { ETA_DISCLAIMER, formatTripTime } from '../../utils/eta';
 import { useDirections } from '../../hooks/useDirections';
 import { DirectionsPanel, VoiceGuidanceToggle } from './DirectionsPanel';
 import { ShareControls } from './ShareControls';
+import { TripFeedbackButton } from './TripFeedbackButton';
 
 const LazyExportModal = React.lazy(() => import('../export/ExportModal').then((module) => ({ default: module.ExportModal })));
 
@@ -960,6 +961,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                           {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Share2 className="w-3.5 h-3.5" />}
                         </button>
                       )}
+                      <TripFeedbackButton routeId={saved.id} onDone={showToast} />
                       {/* Delete Button */}
                       <button
                         onClick={() => handleDeleteSavedRequested(saved.id, saved.name)}
