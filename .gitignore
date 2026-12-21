@@ -56,6 +56,7 @@ recovered_anantyatra_data.json
 # Documents for Developer reference
 developer_docs/
 developer-docs/
+anantyatra-guides/
 
 # AI training environment and generated artifacts
 ai/models/
