@@ -15,28 +15,32 @@ echo "======================================"
 read -p "Select an option [1-5]: " option
 
 patch_valhalla_json() {
-  echo "Patching valhalla.json configuration files for 16,500+ km max distance..."
-  python3 -c "
-import json, glob, os
-ALLOWED_MODES = {'auto', 'bicycle', 'bikeshare', 'bus', 'motor_scooter', 'motorcycle', 'multimodal', 'pedestrian', 'taxi', 'transit', 'truck', 'route'}
+  echo "Patching valhalla.json service limits..."
+  python3 - <<'PY'
+import glob, json
+
+# Metres. Long enough for any real road trip in South Asia, short enough to protect a 2-core server.
+LIMITS = {
+    'auto':          {'max_distance': 5_000_000, 'max_locations': 25},
+    'truck':         {'max_distance': 5_000_000, 'max_locations': 25},
+    'motorcycle':    {'max_distance': 5_000_000, 'max_locations': 25},
+    'motor_scooter': {'max_distance': 1_500_000, 'max_locations': 25},
+    'bicycle':       {'max_distance':   500_000, 'max_locations': 25},
+    'pedestrian':    {'max_distance':   100_000, 'max_locations': 25},
+}
+
 for path in glob.glob('**/valhalla.json', recursive=True):
-    try:
-        with open(path, 'r') as f:
-            data = json.load(f)
-        if 'service_limits' in data:
-            for mode in data['service_limits']:
-                if mode in ALLOWED_MODES and isinstance(data['service_limits'][mode], dict):
-                    data['service_limits'][mode]['max_locations'] = 2000
-                    data['service_limits'][mode]['max_distance'] = 16500000000.0 # Support up to 16,500+ km routes
-            # Ensure centroid is reset to safe C++ limit (<= 100)
-            if 'centroid' in data['service_limits'] and isinstance(data['service_limits']['centroid'], dict):
-                data['service_limits']['centroid']['max_locations'] = 100
-        with open(path, 'w') as f:
-            json.dump(data, f, indent=2)
-        print('Successfully patched limits (16,500+ km max distance) in:', path)
-    except Exception as e:
-        print('Error patching', path, ':', e)
-"
+    with open(path) as f:
+        config = json.load(f)
+    limits = config.setdefault('service_limits', {})
+    for mode, values in LIMITS.items():
+        limits.setdefault(mode, {}).update(values)
+    if isinstance(limits.get('centroid'), dict):
+        limits['centroid']['max_locations'] = 25
+    with open(path, 'w') as f:
+        json.dump(config, f, indent=2)
+    print('Patched', path)
+PY
 }
 
 case $option in
@@ -48,8 +52,12 @@ case $option in
         docker start $CONTAINER_NAME
     else
         echo "Spinning up new Valhalla container..."
-        docker run -d --name $CONTAINER_NAME -p 5005:8002 \
-            -v $(pwd)/custom_files:/custom_files \
+        docker run -d --name $CONTAINER_NAME \
+            -p 127.0.0.1:5005:8002 \
+            --cpus=1 --memory=3g --memory-swap=3g \
+            --restart unless-stopped \
+            -e server_threads=1 \
+            -v "$(pwd)/custom_files:/custom_files" \
             ghcr.io/gis-ops/docker-valhalla/valhalla:latest
     fi
     echo "Valhalla should now be accessible on http://localhost:5005"
@@ -67,8 +75,12 @@ case $option in
     echo "Recreating Valhalla container to apply new limits..."
     docker rm -f $CONTAINER_NAME 2>/dev/null || true
     echo "Spinning up new Valhalla container..."
-    docker run -d --name $CONTAINER_NAME -p 5005:8002 \
-        -v $(pwd)/custom_files:/custom_files \
+    docker run -d --name $CONTAINER_NAME \
+        -p 127.0.0.1:5005:8002 \
+        --cpus=1 --memory=3g --memory-swap=3g \
+        --restart unless-stopped \
+        -e server_threads=1 \
+        -v "$(pwd)/custom_files:/custom_files" \
         ghcr.io/gis-ops/docker-valhalla/valhalla:latest
     echo "Valhalla should now be accessible on http://localhost:5005"
     ;;
