@@ -26,12 +26,9 @@ export const register = async (req: Request, res: Response) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
     
-    // Check if the registered email is in the comma-separated ADMIN_EMAILS env variable
-    const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase());
-    const role = adminEmails.includes(cleanEmail.toLowerCase()) ? 'ADMIN' : 'USER';
-    
+    // Admins are promoted only from the server shell (npm run role:set), never at sign-up.
     const user = await prisma.user.create({
-      data: { email: cleanEmail, password: hashedPassword, role },
+      data: { email: cleanEmail, password: hashedPassword, role: 'USER' },
     });
 
     const token = jwt.sign({ id: user.id, email: user.email, role: user.role }, process.env.JWT_SECRET!, {
