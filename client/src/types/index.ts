@@ -36,8 +36,9 @@ export interface Route {
   userId?: string;
   user?: {
     id?: string;
-    email: string;
+    email?: string;
     name?: string;
+    role?: string;
   };
   createdAt: string;
 }
@@ -100,7 +101,7 @@ export interface SearchResult {
 
 export interface Checkin {
   id: string;
-  userId: string;
+  userId?: string;
   latitude: number;
   longitude: number;
   address?: string;
@@ -108,7 +109,8 @@ export interface Checkin {
   createdAt: string;
   user?: {
     id?: string;
-    email: string;
+    email?: string;
+    name?: string;
     role?: string;
   };
 }

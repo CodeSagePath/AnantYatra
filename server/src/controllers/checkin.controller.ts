@@ -4,6 +4,7 @@ import { AuthRequest } from '../middleware/auth.middleware.js';
 import { reverseGeocode } from '../services/search.service.js';
 import { locationLogger } from '../utils/logger.js';
 import { isValidCoordinate } from '../utils/route-input.js';
+import { displayNameFromEmail, isPlausibleShareToken, newShareToken } from '../utils/share.js';
 
 const prisma = new PrismaClient();
 
@@ -29,6 +30,7 @@ export const createCheckin = async (req: AuthRequest, res: Response) => {
         latitude: latNum,
         longitude: lngNum,
         address: resolvedAddress || null,
+        shareToken: newShareToken(),
       },
       include: {
         user: {
@@ -74,26 +76,31 @@ export const getAdminCheckins = async (req: AuthRequest, res: Response) => {
 
 export const getSharedCheckin = async (req: Request, res: Response) => {
   try {
-    const shareToken = req.params.shareToken as string;
+    const shareToken = req.params.shareToken;
+    if (!isPlausibleShareToken(shareToken)) {
+      return res.status(404).json({ errorCode: 'share_link_not_found' });
+    }
 
     const checkin = await prisma.checkin.findUnique({
       where: { shareToken },
-      include: {
-        user: {
-          select: {
-            email: true,
-          },
-        },
-      },
+      include: { user: { select: { email: true } } },
     });
 
     if (!checkin) {
-      return res.status(404).json({ error: 'Check-in location not found or invalid link' });
+      return res.status(404).json({ errorCode: 'share_link_not_found' });
     }
 
-    res.json(checkin);
-  } catch (error: unknown) {
-    res.status(500).json({ error: 'Failed to retrieve shared check-in' });
+    return res.json({
+      id: checkin.id,
+      latitude: checkin.latitude,
+      longitude: checkin.longitude,
+      address: checkin.address,
+      shareToken: checkin.shareToken,
+      createdAt: checkin.createdAt,
+      user: { name: displayNameFromEmail(checkin.user?.email) },
+    });
+  } catch {
+    return res.status(500).json({ errorCode: 'shared_checkin_failed' });
   }
 };
 
