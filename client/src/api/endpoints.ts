@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import type { User, Route, SearchResult, Checkin, PlannerRouteAlternative, Waypoint, TripPlanDraft } from '../types';
+import type { User, Route, SearchResult, Checkin, PlannerRouteAlternative, Waypoint, TripPlanDraft, Coverage } from '../types';
 
 export const authApi = {
   login: (data: Record<string, unknown>) => apiClient.post<{ token: string; user: User }>('/auth/login', data),
@@ -31,5 +31,9 @@ export const checkinApi = {
   getMyCheckins: () => apiClient.get<Checkin[]>('/checkins/my'),
   getAdminCheckins: () => apiClient.get<Checkin[]>('/checkins/admin'),
   getSharedCheckin: (shareToken: string) => apiClient.get<Checkin>(`/checkins/share/${shareToken}`),
+};
+
+export const coverageApi = {
+  getCoverage: () => apiClient.get<Coverage>('/coverage'),
 };
 

@@ -2,7 +2,8 @@ import { Request, Response } from 'express';
 import { Route } from '@prisma/client';
 import { prisma } from '../prisma.js';
 import { AuthRequest } from '../middleware/auth.middleware.js';
-import { fetchValhallaRoute, PlannerRouteAlternative, RoutingError } from '../services/routing.service.js';
+import { PlannerRouteAlternative, RoutingError } from '../services/routing.service.js';
+import { planRoute } from '../services/route-planner.service.js';
 import { createAiTripPlan } from '../services/ai-planning.service.js';
 import { readCosting, readWaypoints } from '../utils/route-input.js';
 import { displayNameFromEmail, isPlausibleShareToken, newShareToken } from '../utils/share.js';
@@ -33,6 +34,7 @@ interface ParsedRouteData {
   snapshotId?: string;
   attribution?: { text: string; url: string };
   plannerRoute?: PlannerRouteAlternative;
+  provider?: 'local' | 'openrouteservice';
 }
 
 const routeProvenance = (routeData: ParsedRouteData) => ({
@@ -41,6 +43,7 @@ const routeProvenance = (routeData: ParsedRouteData) => ({
   ...(routeData.snapshotId ? { snapshotId: routeData.snapshotId } : {}),
   ...(routeData.attribution ? { attribution: routeData.attribution } : {}),
   ...(routeData.plannerRoute ? { plannerRoute: routeData.plannerRoute } : {}),
+  ...(routeData.provider ? { provider: routeData.provider } : {}),
 });
 
 const readPlannerErrorCode = (error: unknown): string => {
@@ -97,7 +100,7 @@ export const calculatePublicRoute = async (req: Request, res: Response) => {
     }
 
     const routingStartedAt = performance.now();
-    const routeData = await fetchValhallaRoute(waypoints, costing);
+    const routeData = await planRoute(waypoints, costing);
     if (process.env.NODE_ENV !== 'production' || process.env.PERFORMANCE_LOGS === 'true') {
       console.info(`[performance] route engine and response preparation: ${(performance.now() - routingStartedAt).toFixed(0)} ms`);
     }
@@ -124,7 +127,7 @@ export const createRoute = async (req: AuthRequest, res: Response) => {
     }
 
     // Calculate the route using Valhalla
-    const routeData = await fetchValhallaRoute(waypoints, costing);
+    const routeData = await planRoute(waypoints, costing);
 
     // Save to database
     const newRoute = await prisma.route.create({
@@ -188,7 +191,7 @@ export const updateRoute = async (req: AuthRequest, res: Response) => {
     }
 
     // Calculate updated route using Valhalla
-    const routeData = await fetchValhallaRoute(waypoints, costing || existing.costing || 'auto');
+    const routeData = await planRoute(waypoints, costing || existing.costing || 'auto');
 
     const updated = await prisma.route.update({
       where: { id },
