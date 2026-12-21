@@ -8,7 +8,8 @@
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
     "test": "bash scripts/test.sh",
-    "test:routing": "node --import tsx --test src/services/routing.service.test.ts"
+    "test:routing": "node --import tsx --test src/services/routing.service.test.ts",
+    "role:set": "tsx scripts/set-role.ts"
   },
   "keywords": [],
   "author": "CodeSagePath",
