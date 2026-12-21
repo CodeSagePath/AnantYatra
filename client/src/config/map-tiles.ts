@@ -11,3 +11,4 @@ const readTileUrl = (value: string | undefined): string => {
 
 export const TILE_URL = readTileUrl(import.meta.env.VITE_TILE_URL);
 export const TILE_ATTRIBUTION = import.meta.env.VITE_TILE_ATTRIBUTION?.trim() || OSM_ATTRIBUTION;
+

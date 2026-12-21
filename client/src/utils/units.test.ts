@@ -16,3 +16,4 @@ test('messy unit input', () => {
   assert.equal(normaliseUnit(undefined), 'km');
   assert.equal(formatDistance(Number.NaN, 'km'), '0.0 km');
 });
+

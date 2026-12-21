@@ -41,3 +41,4 @@ export const saveView = (view: MapViewState): void => {
     // Ignore storage quota / restricted context errors.
   }
 };
+

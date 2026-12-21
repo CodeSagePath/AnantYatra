@@ -21,3 +21,4 @@ export const formatDistance = (km: number, unit: DistanceUnit): string => {
 /** Always one decimal, for route totals ("123.4 km"). */
 export const formatDistanceExact = (km: number, unit: DistanceUnit): string =>
   `${convert(km, unit).toFixed(1)} ${unit}`;
+

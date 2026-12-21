@@ -11,3 +11,4 @@ test('garbage falls back', () => {
   assert.equal(parseSavedView('{"lat":999,"lon":0,"zoom":5}'), undefined);
   assert.equal(parseSavedView(null), undefined);
 });
+
