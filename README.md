@@ -7,12 +7,12 @@
 [![React](https://img.shields.io/badge/React-v19-61DAFB?logo=react&logoColor=black&style=flat-square)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?logo=typescript&logoColor=white&style=flat-square)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?logo=tailwind-css&logoColor=white&style=flat-square)](https://tailwindcss.com/)
-[![Node.js](https://img.shields.io/badge/Node.js-v18+-339933?logo=nodedotjs&logoColor=white&style=flat-square)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-v22+-339933?logo=nodedotjs&logoColor=white&style=flat-square)](https://nodejs.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-2D3748?logo=Prisma&logoColor=white&style=flat-square)](https://www.prisma.io/)
 [![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white&style=flat-square)](https://www.sqlite.org/)
 [![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white&style=flat-square)](https://www.docker.com/)
 
-AnantYatra (Infinite Journeys) is a full-stack, map-first route planning platform designed for calculating complex multi-stop road trips without artificial waypoint limits. It combines a responsive floating interface with a self-hosted C++ Valhalla routing engine for high-performance navigation across multiple vehicle transport modes.
+AnantYatra (Infinite Journeys) is a full-stack, map-first road trip planner designed for multi-stop journeys across India and neighbouring regions without commercial routing lock-in. It combines a responsive PWA interface with a self-hosted C++ Valhalla routing engine, Photon/Nominatim search, calibrated arrival ranges, and privacy-first link sharing.
 
 **Live Application**: [anantyatra.codesagepath.dev](https://anantyatra.codesagepath.dev/) · **Privacy**: [privacy.html](https://anantyatra.codesagepath.dev/privacy.html) · **Credits**: [attribution.html](https://anantyatra.codesagepath.dev/attribution.html)
 
@@ -26,22 +26,16 @@ AnantYatra (Infinite Journeys) is a full-stack, map-first route planning platfor
 
 ## Core Capabilities
 
-- **Unlimited Waypoint Planning**: Construct itineraries with any number of stops, bypassing the artificial location limits common in public routing APIs.
-- **Smart Date Scheduling**: Dynamic day-wise itinerary planning with automatic start and end date recalculations based on waypoint stay durations.
-- **Contextual Rest-Stop Prompts**: Intelligent monitoring of driving segments that proactively recommends rest stops for long-distance legs exceeding 150 km.
-- **Drag-and-Drop Itinerary Management**: Reorder stops dynamically on the fly using interactive drag-and-drop handles powered by `@dnd-kit`.
-- **Google Maps-Style Transport Selector**: Switch vehicle profiles to recalculate real-time routes instantly:
-  - **Drive** (`auto`): Optimized for automobile highway and standard road networks.
-  - **Two-Wheeler** (`motorcycle`): Tailored for motorcycles and scooters.
-  - **Cycle** (`bicycle`): Uses designated bike paths and lower-speed secondary roads.
-  - **Walk** (`pedestrian`): Direct pedestrian paths, footbridges, and walking routes.
-  - **Truck** (`truck`): Routing tailored for commercial heavy-duty transport.
-- **Advanced Export Engine**: Download high-fidelity, Valhalla-traced route polylines as geographical SVG maps or stylized PDF documents.
-- **Live Check-in & Public Sharing**: Generate unique share links for your trips and track real-time check-in map trails.
-- **Geocoding & Location Search**: Instant place lookup using OpenStreetMap Nominatim with local search history caching.
-- **Mobile-Optimized Interface**: Gesture-driven bottom sheet drawer, touch-friendly interactive targets, and unobscured map controls for handheld devices.
-- **Theme Support**: Seamless Dark and Light UI themes with customized HSL color palettes, high-contrast inputs, and glassmorphism styling.
-- **Itinerary Persistence**: Save, load, and overwrite custom routes securely with robust JWT-based authentication and global session interception.
+- **Multi-Stop Waypoint Planning & Coverage**: Plan routes across configurable `MAX_WAYPOINTS` (default `25` on the public server) and regional Valhalla coverage (`India`, `Nepal`, `Bhutan`, `Sri Lanka`, `Bangladesh`, with optional ORS fallback outside covered boxes).
+- **Alternative Routes & Avoid Options**: Compare up to 2 alternative routes directly on the map and avoid **Tolls**, **Highways**, or **Ferries**.
+- **Calibrated Arrival Times & Feedback**: realistic mode top-speed caps and calibrated ETA ranges (*"estimate · no live traffic"*) with optional post-trip duration feedback (`POST /api/routes/:id/feedback`) and offline `eta-factors.ts` calibration.
+- **Turn-by-Turn Directions & Voice Guidance**: On-demand turn list with multi-language support (including `hi-IN`) and optional device-only Web Speech + geolocation guidance.
+- **Smart Date Scheduling & Drag-and-Drop**: Day-wise scheduling with automatic stay-duration propagation, contextual rest-stop prompts, and `@dnd-kit` drag-and-drop reordering.
+- **6 Transport Profiles**: Instant recalculation for **Drive** (`auto`), **Motorbike** (`motorcycle`), **Scooter** (`motor_scooter`), **Cycle** (`bicycle`), **Walk** (`pedestrian`), and **Truck** (`truck`).
+- **Exports & Navigation Handoff**: Stylized PDF and SVG map/day/state itineraries, GPX 1.1 (OsmAnd/Organic Maps), KML, split Google Maps deep-links, and selectable `km` / `mi` units.
+- **Share Controls & Bot Previews**: Toggle links public/private, set expiration windows, regenerate tokens, keep owner emails private, and serve OpenGraph cards to WhatsApp/Telegram bots via Nginx.
+- **Worldwide Location Search & Saved Places**: Photon search-as-you-type with Nominatim fallback, map-viewport bias, local recent history, and starred saved places for signed-in users.
+- **Privacy-First Check-ins & PWA**: Opt-in auto check-in with automatic 30-day pruning, offline caching for viewed map tiles and saved/shared trips, and Dark/Light themes.
 
 ---
 
@@ -52,7 +46,7 @@ flowchart LR
   U[Browser / installed PWA<br/>React 19 · Vite · Leaflet · Zustand] -->|static files| N[nginx<br/>VPS1]
   U -->|map tiles| T[(tile.openstreetmap.org)]
   N -->|/api| A[Express 5 API<br/>pm2 · Node]
-  A --> D[(SQLite via Prisma<br/>users · trips · check-ins)]
+  A --> D[(SQLite via Prisma<br/>users · trips · places<br/>check-ins · feedback)]
   A -->|/route| V[Valhalla in Docker<br/>self-hosted OSM tiles]
   A -->|search| M[(Photon / Nominatim<br/>public OSM)]
   A -.->|experimental, off by default| P[Python planner<br/>+ llama.cpp]
@@ -61,20 +55,20 @@ flowchart LR
 ```
 
 ### Frontend
-- **Framework**: React 19, TypeScript, Vite
-- **Mapping & Visuals**: React-Leaflet, OpenStreetMap tiles
+- **Framework**: React 19, TypeScript, Vite, Workbox PWA
+- **Mapping & Visuals**: React-Leaflet, Leaflet, configurable OpenStreetMap tile source (`VITE_TILE_URL`)
 - **Styling & UI**: Tailwind CSS, Lucide Icons, Custom HSL Design Tokens
-- **State Management**: Zustand (Auth, Theme, Route State)
+- **State Management**: Zustand (Auth, Theme, Units, Map Viewport)
 - **Interactivity**: `@dnd-kit` for drag-and-drop waypoint sorting
 
 ### Backend API
-- **Runtime & Server**: Node.js with Express
-- **Database & ORM**: SQLite managed via Prisma ORM
-- **Security & Auth**: JSON Web Tokens (JWT) with Bcrypt password hashing
+- **Runtime & Server**: Node.js (v22+) with Express 5
+- **Database & ORM**: SQLite managed via Prisma ORM with versioned migrations
+- **Security & Auth**: JWT authentication, Bcrypt password hashing, CORS origin allowlist, rate limiting, and sanitized error responses
 
 ### Routing Infrastructure
-- **Engine**: Containerized Valhalla C++ routing engine running via Docker
-- **Automation**: Custom shell scripts for zero-downtime container management and limit patching
+- **Engine**: Containerized Valhalla C++ routing engine running via Docker (localhost-bound, CPU/RAM capped)
+- **Automation**: Scripts in `deploy/valhalla/` for Geofabrik downloads, `osmium` merges, limit patching (`patch-limits.py`), route probes, zero-downtime swaps, and one-command rollback
 
 ---
 
@@ -82,8 +76,8 @@ flowchart LR
 
 ### Prerequisites
 Before running the application locally, ensure your machine has:
-- Node.js (version 18 or higher)
-- npm (version 9 or higher)
+- Node.js (version 22 or higher)
+- npm (version 10 or higher)
 - Docker (required for the Valhalla C++ routing service)
 - Git
 
@@ -157,7 +151,11 @@ VITE_API_URL="http://localhost:5000/api"
 
 ### Tests
 ```bash
-cd server && npm test
+# Backend integration + unit tests
+cd server && npm test && npm run test:routing
+
+# Client utility unit tests
+cd client && node --test src/utils/*.test.ts
 ```
 
 ---
