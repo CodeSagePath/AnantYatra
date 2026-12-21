@@ -20,7 +20,7 @@ export const useAuthStore = create<AuthState>()(
       user: null,
       token: null,
       isAuthenticated: false,
-      autoCheckinEnabled: true,
+      autoCheckinEnabled: false,
       showAuthModal: false,
       setAuth: (user, token) => {
         localStorage.setItem('token', token); // Also saving in raw localStorage for axios interceptor
@@ -36,6 +36,14 @@ export const useAuthStore = create<AuthState>()(
       setAutoCheckinEnabled: (enabled) => set({ autoCheckinEnabled: enabled }),
       setShowAuthModal: (show) => set({ showAuthModal: show }),
     }),
-    { name: 'auth-storage' }
+    {
+      name: 'auth-storage',
+      version: 1,
+      // v0 had auto check-in on without asking. Turn it off once; the user can switch it back on.
+      migrate: (persisted, version) => {
+        const state = persisted as Partial<AuthState>;
+        return version < 1 ? { ...state, autoCheckinEnabled: false } : state;
+      },
+    }
   )
 );

@@ -59,8 +59,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                     <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${autoCheckinEnabled ? 'translate-x-4' : 'translate-x-0'}`} />
                   </button>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Automatically save and share your timestamped location when you open the app. This helps map your infinite journeys seamlessly.
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  When on, AnantYatra saves your location while the app is open (on open and every 30 minutes) so you can see your trail and share check-ins. Off by default. Saved locations are deleted after 30 days.
                 </p>
                 <button 
                   onClick={() => setShowPrivacyPolicy(!showPrivacyPolicy)}
@@ -85,7 +85,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                   <strong>2. Purpose:</strong> This data is used solely to provide real-time location tracking features and historical check-in visualization.
                 </p>
                 <p>
-                  <strong>3. Storage & Security:</strong> Your location data is stored securely on our servers and is associated with your account. It will not be sold to third-party advertisers.
+                  <strong>3. Storage & Security:</strong> Your location data is stored securely on our servers, is associated with your account, and is automatically deleted after 30 days. It will not be sold to third-party advertisers.
                 </p>
                 <p>
                   <strong>4. User Rights:</strong> You may toggle this feature off at any time. When disabled, your location will only be updated if you manually perform a "Check In".
