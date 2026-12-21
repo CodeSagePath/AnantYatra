@@ -10,6 +10,7 @@ import { readCosting, readWaypoints } from '../utils/route-input.js';
 import { readRouteOptions } from '../utils/route-options.js';
 import { readDirectionsRequest } from '../utils/directions-input.js';
 import { displayNameFromEmail, isPlausibleShareToken, newShareToken } from '../utils/share.js';
+import { isShareActive } from '../utils/share-settings.js';
 import { sendError } from '../utils/api-error.js';
 
 const sendRouteFailure = (res: Response, error: unknown) => {
@@ -279,6 +280,8 @@ export const getAllRoutes = async (req: AuthRequest, res: Response) => {
         ...optionsField(route.options),
         costing: route.costing,
         shareToken: route.shareToken,
+        shareEnabled: route.shareEnabled,
+        shareExpiresAt: route.shareExpiresAt,
         userId: route.userId,
         createdAt: route.createdAt,
       };
@@ -302,7 +305,7 @@ export const getSharedRoute = async (req: Request, res: Response) => {
       include: { user: { select: { email: true } } },
     });
 
-    if (!route) {
+    if (!route || !isShareActive(route, new Date())) {
       return sendError(res, 404, 'share_link_not_found');
     }
 

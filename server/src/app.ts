@@ -6,6 +6,7 @@ import searchRoutes from './routes/search.routes.js';
 import checkinRoutes from './routes/checkin.routes.js';
 import dataRoutes from './routes/data.routes.js';
 import coverageRoutes from './routes/coverage.routes.js';
+import sharePreviewRoutes from './routes/share-preview.routes.js';
 import { loggerMiddleware } from './middleware/logger.middleware.js';
 
 /** Comma-separated list, e.g. "http://localhost:5173". Empty in production: same-origin needs no CORS. */
@@ -31,6 +32,7 @@ export const createApp = () => {
   app.use('/api/coverage', coverageRoutes);
   app.use('/api/routes', routeRoutes);
   app.use('/api/checkins', checkinRoutes);
+  app.use('/api/share-preview', sharePreviewRoutes);
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'OK', message: 'MVC Route Planner Backend Running' });
