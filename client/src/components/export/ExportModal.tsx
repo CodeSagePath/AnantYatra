@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, Download, Table, Sparkles, Map, Loader2, MapPin } from 'lucide-react';
 import type { Waypoint, Route, Checkin } from '../../types';
 import { exportToPDF, exportToSVG, exportDayToDayPDF, exportDayToDaySVG, exportStateWiseSVG, exportStateWisePDF } from '../../utils/exportUtils';
+import { buildGoogleMapsUrls, buildGpx, buildKml, downloadTextFile, fileSlug } from '../../utils/navigationExport';
 import { batchGetStatesForWaypoints } from '../../utils/location';
 
 interface ExportModalProps {
@@ -12,6 +13,7 @@ interface ExportModalProps {
   currentRoute: Route | null;
   checkins?: Checkin[];
   tripName?: string;
+  costing?: string;
   startDate?: string | null;
   endDate?: string | null;
 }
@@ -23,6 +25,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   currentRoute,
   checkins = [],
   tripName = 'My Journey',
+  costing = 'auto',
   startDate,
   endDate,
 }) => {
@@ -139,6 +142,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     true,
     exportCheckins
   ));
+
+  const navigationTrip = { name: tripName, waypoints: validWaypoints, polyline: currentRoute?.polyline };
+  const isTouchDevice = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+  const googleMapsUrls = buildGoogleMapsUrls(validWaypoints, costing, isTouchDevice ? 3 : 9);
+  const handleExportGpx = () =>
+    downloadTextFile(`${fileSlug(tripName)}.gpx`, buildGpx(navigationTrip), 'application/gpx+xml');
+  const handleExportKml = () =>
+    downloadTextFile(`${fileSlug(tripName)}.kml`, buildKml(navigationTrip), 'application/vnd.google-earth.kml+xml');
 
   return createPortal(
     <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
@@ -293,6 +304,22 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             </div>
           </button>
           
+          <div className="w-full p-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/40 space-y-2">
+            <h4 className="font-bold text-[15px] text-slate-900 dark:text-white">For navigation apps</h4>
+            <p className="text-[12px] text-slate-500 dark:text-slate-400">
+              GPX works offline in OsmAnd ("Navigate by track") with downloaded maps. Organic Maps shows it offline. KML also opens in Google Earth.
+            </p>
+            <div className="flex gap-2">
+              <button onClick={handleExportGpx} className="flex-1 h-9 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-[12px] font-bold">GPX</button>
+              <button onClick={handleExportKml} className="flex-1 h-9 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-[12px] font-bold">KML</button>
+            </div>
+            {googleMapsUrls.map((url, i) => (
+              <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block text-[12px] underline text-blue-600 dark:text-blue-400">
+                Open in Google Maps{googleMapsUrls.length > 1 ? ` — part ${i + 1} of ${googleMapsUrls.length}` : ''}
+              </a>
+            ))}
+          </div>
+
           <hr className="border-slate-100 dark:border-slate-800 my-2" />
           
           {/* Option 6: State-Wise Maps */}
