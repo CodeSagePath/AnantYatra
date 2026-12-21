@@ -12,9 +12,9 @@ echo "Installing backend dependencies..."
 cd server
 npm install
 
-echo "Generating Prisma Client and applying schema changes..."
+echo "Generating Prisma Client and applying database migrations..."
 npx prisma generate
-npx prisma db push
+npx prisma migrate deploy
 
 echo "Building the backend TypeScript code..."
 npm run build
