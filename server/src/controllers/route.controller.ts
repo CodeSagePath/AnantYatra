@@ -4,6 +4,7 @@ import { AuthRequest } from '../middleware/auth.middleware.js';
 import { fetchValhallaRoute, PlannerRouteAlternative } from '../services/routing.service.js';
 import { createAiTripPlan } from '../services/ai-planning.service.js';
 import { readCosting, readWaypoints } from '../utils/route-input.js';
+import { displayNameFromEmail, isPlausibleShareToken, newShareToken } from '../utils/share.js';
 
 const prisma = new PrismaClient();
 
@@ -126,6 +127,7 @@ export const createRoute = async (req: AuthRequest, res: Response) => {
         name,
         userId,
         costing,
+        shareToken: newShareToken(),
         waypoints: JSON.stringify(waypoints), // Store original waypoints
         routeData: JSON.stringify(routeData), // Store calculated polyline, distance, duration, legDistances
       },
@@ -270,22 +272,14 @@ export const getAllRoutes = async (req: AuthRequest, res: Response) => {
 
 export const getSharedRoute = async (req: Request, res: Response) => {
   try {
-    const shareToken = req.params.shareToken as string;
-    if (!shareToken) {
-      return res.status(400).json({ error: 'Share token is required' });
+    const shareToken = req.params.shareToken;
+    if (!isPlausibleShareToken(shareToken)) {
+      return res.status(404).json({ errorCode: 'share_link_not_found' });
     }
 
     const route = await prisma.route.findUnique({
       where: { shareToken },
-      include: {
-        user: {
-          select: {
-            id: true,
-            email: true,
-            role: true,
-          },
-        },
-      },
+      include: { user: { select: { email: true } } },
     });
 
     if (!route) {
@@ -312,8 +306,7 @@ export const getSharedRoute = async (req: Request, res: Response) => {
       ...routeProvenance(parsedRouteData),
       costing: route.costing,
       shareToken: route.shareToken,
-      userId: route.userId,
-      user: route.user,
+      user: { name: displayNameFromEmail(route.user?.email) },
       createdAt: route.createdAt,
     });
   } catch (error: unknown) {

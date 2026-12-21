@@ -51,7 +51,7 @@ export const CarMarker: React.FC<CarMarkerProps> = ({ checkin }) => {
         <div className="p-1 min-w-[200px]">
           <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 border-b border-slate-100 pb-1.5 mb-1.5">
             <Car className="w-4 h-4 text-red-500 shrink-0" />
-            <span>{checkin.user?.email || 'Checked-in Location'}</span>
+            <span>{checkin.user?.name || checkin.user?.email || 'Checked-in Location'}</span>
           </div>
           <div className="text-[11px] text-slate-600 space-y-1">
             <div className="flex items-center gap-1">
