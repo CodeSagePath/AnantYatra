@@ -1,10 +1,10 @@
-// Valhalla uses precision 6 (1e6) for encoding
-export function decodePolyline6(str: string): [number, number][] {
+/** Decodes a Valhalla/Google encoded polyline into [lat, lon] pairs. Valhalla uses precision 6. */
+export function decodePolyline(str: string, precision: number = 6): [number, number][] {
   let index = 0;
   let lat = 0;
   let lng = 0;
   const coordinates: [number, number][] = [];
-  const factor = 1e6;
+  const factor = Math.pow(10, precision);
 
   while (index < str.length) {
     let b;
@@ -15,8 +15,7 @@ export function decodePolyline6(str: string): [number, number][] {
       result |= (b & 0x1f) << shift;
       shift += 5;
     } while (b >= 0x20);
-    const dlat = (result & 1) !== 0 ? ~(result >> 1) : (result >> 1);
-    lat += dlat;
+    lat += (result & 1) !== 0 ? ~(result >> 1) : (result >> 1);
 
     shift = 0;
     result = 0;
@@ -25,11 +24,12 @@ export function decodePolyline6(str: string): [number, number][] {
       result |= (b & 0x1f) << shift;
       shift += 5;
     } while (b >= 0x20);
-    const dlng = (result & 1) !== 0 ? ~(result >> 1) : (result >> 1);
-    lng += dlng;
+    lng += (result & 1) !== 0 ? ~(result >> 1) : (result >> 1);
 
     coordinates.push([lat / factor, lng / factor]);
   }
   return coordinates;
 }
 
+/** Convenience wrapper for Valhalla precision-6 polylines. */
+export const decodePolyline6 = (str: string): [number, number][] => decodePolyline(str, 6);

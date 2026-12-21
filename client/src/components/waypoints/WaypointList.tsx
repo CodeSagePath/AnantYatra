@@ -859,7 +859,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                   <button
                     onClick={() => setShowExportModal(true)}
                     className="w-11 h-11 flex items-center justify-center rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100/60 dark:bg-slate-800/40 text-slate-500 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-evergreen dark:hover:text-grapefruit transition-colors"
-                    title="Export itinerary (PDF / SVG)"
+                    title="Export itinerary (PDF / SVG / GPX / KML)"
                     aria-label="Export itinerary"
                   >
                     <Download className="w-4 h-4" />
@@ -1012,6 +1012,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
             currentRoute={currentRoute}
             checkins={checkins}
             tripName={defaultTripName}
+            costing={costing}
             startDate={startDate}
             endDate={endDate}
           />

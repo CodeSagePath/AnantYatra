@@ -73,6 +73,17 @@ export default defineConfig(({ mode }) => ({
               },
             },
           },
+          {
+            urlPattern: ({ url, request }) =>
+              request.method === 'GET' && (url.pathname === '/api/routes' || url.pathname.startsWith('/api/routes/share/')),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'api-saved-trips',
+              networkTimeoutSeconds: 5,
+              expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 * 14 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
         ],
       },
     }),

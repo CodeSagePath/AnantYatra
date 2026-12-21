@@ -31,6 +31,7 @@ export const useAuthStore = create<AuthState>()(
         localStorage.removeItem('anantyatra_saved_routes');
         localStorage.removeItem('anantyatra_current_draft_route');
         localStorage.removeItem('anantyatra_recent_searches');
+        if (typeof caches !== 'undefined') void caches.delete('api-saved-trips');
         set({ user: null, token: null, isAuthenticated: false });
       },
       setAutoCheckinEnabled: (enabled) => set({ autoCheckinEnabled: enabled }),
