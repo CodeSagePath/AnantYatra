@@ -1,10 +1,9 @@
 import { Request, Response } from 'express';
-import { PrismaClient, User } from '@prisma/client';
+import { User } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { prisma } from '../prisma.js';
 import { sendError } from '../utils/api-error.js';
-
-const prisma = new PrismaClient();
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 

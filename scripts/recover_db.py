@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Emergency tool: pulls emails/routes out of a damaged SQLite file. Prefer restoring a backup (fix-008).
 import sys
 import json
 import re

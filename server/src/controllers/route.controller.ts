@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
-import { PrismaClient, Route } from '@prisma/client';
+import { Route } from '@prisma/client';
+import { prisma } from '../prisma.js';
 import { AuthRequest } from '../middleware/auth.middleware.js';
 import { fetchValhallaRoute, PlannerRouteAlternative, RoutingError } from '../services/routing.service.js';
 import { createAiTripPlan } from '../services/ai-planning.service.js';
@@ -12,8 +13,6 @@ const sendRouteFailure = (res: Response, error: unknown) => {
   console.error('route controller failed', error);
   return sendError(res, 500, 'internal_error');
 };
-
-const prisma = new PrismaClient();
 
 const parseJsonSafely = <T>(jsonString: string, fallback: T): T => {
   try {

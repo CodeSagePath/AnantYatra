@@ -74,3 +74,4 @@ export const nominatimGet = async <T>(path: '/search' | '/reverse', params: Reco
 
 /** ~100 m precision: nearby reverse lookups share one cache entry. */
 export const roundCoordinate = (value: number): string => value.toFixed(3);
+
