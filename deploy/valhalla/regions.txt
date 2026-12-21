@@ -1,0 +1,8 @@
+# code   url
+in       https://download.geofabrik.de/asia/india/india-latest.osm.pbf
+np       https://download.geofabrik.de/asia/nepal/nepal-latest.osm.pbf
+bt       https://download.geofabrik.de/asia/bhutan/bhutan-latest.osm.pbf
+lk       https://download.geofabrik.de/asia/sri-lanka/sri-lanka-latest.osm.pbf
+bd       https://download.geofabrik.de/asia/bangladesh/bangladesh-latest.osm.pbf
+# gcc    https://download.geofabrik.de/asia/gcc-states/gcc-states-latest.osm.pbf
+
