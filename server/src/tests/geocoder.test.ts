@@ -34,3 +34,4 @@ test('repeated lookup is served from cache', async () => {
     globalThis.fetch = originalFetch;
   }
 });
+

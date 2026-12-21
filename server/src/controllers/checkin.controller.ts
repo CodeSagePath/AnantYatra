@@ -1,13 +1,11 @@
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../prisma.js';
 import { AuthRequest } from '../middleware/auth.middleware.js';
 import { reverseGeocode } from '../services/search.service.js';
 import { locationLogger } from '../utils/logger.js';
 import { isValidCoordinate } from '../utils/route-input.js';
 import { displayNameFromEmail, isPlausibleShareToken, newShareToken } from '../utils/share.js';
 import { sendError } from '../utils/api-error.js';
-
-const prisma = new PrismaClient();
 
 export const createCheckin = async (req: AuthRequest, res: Response) => {
   try {
