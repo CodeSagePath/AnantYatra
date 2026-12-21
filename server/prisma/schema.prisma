@@ -12,9 +12,10 @@ model User {
   email     String    @unique
   password  String
   role      String    @default("USER")
-  routes    Route[]
-  checkins  Checkin[]
-  createdAt DateTime  @default(now())
+  routes      Route[]
+  checkins    Checkin[]
+  savedPlaces SavedPlace[]
+  createdAt   DateTime     @default(now())
 }
 
 model Route {
@@ -43,5 +44,18 @@ model Checkin {
   shareEnabled   Boolean   @default(true)
   shareExpiresAt DateTime?
   createdAt      DateTime  @default(now())
+}
+
+model SavedPlace {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  displayName String
+  lat         Float
+  lon         Float
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, lat, lon])
 }
 

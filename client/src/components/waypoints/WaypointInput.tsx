@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Loader2, MapPin, X, Circle, Clock, Calendar, Moon, StickyNote } from 'lucide-react';
+import { Loader2, MapPin, X, Circle, Clock, Calendar, Moon, StickyNote, Star } from 'lucide-react';
 import { AxiosError } from 'axios';
-import { searchApi } from '../../api/endpoints';
+import { placeApi, searchApi } from '../../api/endpoints';
+import { useAuthStore } from '../../store/authStore';
 import { useMapViewStore } from '../../store/mapViewStore';
 import type { SearchResult, Waypoint } from '../../types';
 
@@ -46,6 +47,23 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [showInfoPopover, setShowInfoPopover] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const [savedPlaces, setSavedPlaces] = useState<Array<SearchResult & { id: string }>>([]);
+  const visibleSavedPlaces = isAuthenticated ? savedPlaces : [];
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    placeApi
+      .list()
+      .then((res) => {
+        if (active) setSavedPlaces(res.data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
 
   const [recentSearches, setRecentSearches] = useState<SearchResult[]>(() => {
     const local = localStorage.getItem('anantyatra_recent_searches');
@@ -143,7 +161,7 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
     isOpen &&
     (results.length > 0 ||
       (query.length >= 3 && !loading && !isTyping) ||
-      (query.length < 3 && recentSearches.length > 0 && query !== value?.name));
+      (query.length < 3 && recentSearches.length + visibleSavedPlaces.length > 0 && query !== value?.name));
 
   return (
     <div className="w-full relative group" ref={dropdownRef}>
@@ -239,8 +257,8 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
                 setIsTyping(true);
               }
             }}
-            onFocus={() => { 
-              if (results.length > 0 || recentSearches.length > 0) setIsOpen(true);
+            onFocus={() => {
+              if (results.length > 0 || recentSearches.length + visibleSavedPlaces.length > 0) setIsOpen(true);
               onFocus?.();
             }}
             onBlur={() => {
@@ -389,6 +407,40 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
               No results for "<span className="font-semibold text-slate-600 dark:text-slate-300">{query}</span>"
             </div>
           )}
+          {results.length === 0 && visibleSavedPlaces.length > 0 && query.length < 3 && (
+            <>
+              <div className="px-4 py-2.5 text-[11px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 dark:bg-slate-800/60">
+                Saved places
+              </div>
+              {visibleSavedPlaces.map((place) => (
+                <div
+                  key={`saved-${place.id}`}
+                  onClick={() => handleSelect(place)}
+                  className="flex items-start gap-3.5 px-4 py-3.5 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60 active:bg-slate-100 dark:active:bg-slate-800 transition-colors"
+                >
+                  <Star className="w-5 h-5 text-amber-500 fill-amber-500 shrink-0 mt-0.5" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-[14px] md:text-[13px] text-slate-800 dark:text-slate-100 line-clamp-1">{place.name}</p>
+                    <p className="text-[12px] md:text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 line-clamp-1">{place.display_name}</p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${place.name} from saved places`}
+                    title="Remove saved place"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      placeApi.remove(place.id).then(() => {
+                        setSavedPlaces((prev) => prev.filter((item) => item.id !== place.id));
+                      }).catch(() => {});
+                    }}
+                    className="text-slate-400 hover:text-red-500 p-1 rounded-full shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
           {results.length === 0 && recentSearches.length > 0 && query.length < 3 && (
             <div className="px-4 py-2.5 text-[11px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50 dark:bg-slate-800/60">
               Recent Searches
@@ -396,6 +448,11 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
           )}
           {(results.length > 0 ? results : query.length < 3 ? recentSearches : []).map((place, idx) => {
             const isRecent = results.length === 0 && query.length < 3;
+            const isStarred =
+              !isRecent &&
+              visibleSavedPlaces.some(
+                (item) => Math.abs(item.lat - place.lat) < 1e-4 && Math.abs(item.lon - place.lon) < 1e-4,
+              );
             return (
               <div
                 key={idx}
@@ -411,6 +468,25 @@ export const WaypointInput: React.FC<WaypointInputProps> = ({
                   <p className="font-bold text-[14px] md:text-[13px] text-slate-800 dark:text-slate-100 line-clamp-1">{place.name}</p>
                   <p className="text-[12px] md:text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 line-clamp-1">{place.display_name}</p>
                 </div>
+                {!isRecent && isAuthenticated && (
+                  <button
+                    type="button"
+                    aria-label={isStarred ? `${place.name} saved` : `Save ${place.name}`}
+                    title={isStarred ? 'Saved' : 'Save place'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      placeApi
+                        .save(place)
+                        .then((r) =>
+                          setSavedPlaces((p) => [r.data, ...p.filter((item) => item.id !== r.data.id)]),
+                        )
+                        .catch(() => {});
+                    }}
+                    className="p-1 rounded-full shrink-0 text-slate-400 hover:text-amber-500 transition-colors"
+                  >
+                    <Star className={`w-4 h-4 ${isStarred ? 'text-amber-500 fill-amber-500' : ''}`} />
+                  </button>
+                )}
               </div>
             );
           })}
