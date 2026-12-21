@@ -3,6 +3,7 @@ import { Route } from '@prisma/client';
 import { prisma } from '../prisma.js';
 import { AuthRequest } from '../middleware/auth.middleware.js';
 import { PlannerRouteAlternative, RoutingError, toStoredRoute } from '../services/routing.service.js';
+import { EtaEstimate } from '../services/eta.service.js';
 import { planRoute } from '../services/route-planner.service.js';
 import { createAiTripPlan } from '../services/ai-planning.service.js';
 import { readCosting, readWaypoints } from '../utils/route-input.js';
@@ -30,6 +31,7 @@ interface ParsedRouteData {
   duration: number;
   legDistances: number[];
   legDurations: number[];
+  eta?: EtaEstimate;
   mode?: 'car' | 'motorcycle' | 'bicycle';
   engine?: { name: string; version: string };
   snapshotId?: string;
@@ -39,6 +41,7 @@ interface ParsedRouteData {
 }
 
 const routeProvenance = (routeData: ParsedRouteData) => ({
+  ...(routeData.eta ? { eta: routeData.eta } : {}),
   ...(routeData.mode ? { mode: routeData.mode } : {}),
   ...(routeData.engine ? { engine: routeData.engine } : {}),
   ...(routeData.snapshotId ? { snapshotId: routeData.snapshotId } : {}),

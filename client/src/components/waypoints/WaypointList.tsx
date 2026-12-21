@@ -15,6 +15,7 @@ import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { TripPlannerPanel } from './TripPlannerPanel';
 import { RouteChoices } from './RouteChoices';
 import { NO_AVOIDS } from '../../utils/routeAlternatives';
+import { ETA_DISCLAIMER, formatTripTime } from '../../utils/eta';
 
 const LazyExportModal = React.lazy(() => import('../export/ExportModal').then((module) => ({ default: module.ExportModal })));
 
@@ -709,7 +710,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                             {/* Leg Distance Pill */}
                             {(() => {
                               const legDist = currentRoute?.legDistances?.[index];
-                              const legDur = currentRoute?.legDurations?.[index];
+                              const legDur = currentRoute?.eta?.legMinutes?.[index] ?? currentRoute?.legDurations?.[index];
                               if (legDist !== undefined && legDist !== null && legDist > 0) {
                                 return (
                                   <div className="relative z-10 flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-evergreen/10 dark:bg-grapefruit/10 text-evergreen dark:text-grapefruit border border-evergreen/20 dark:border-grapefruit/20">
@@ -785,11 +786,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                   <p className="text-[15px] font-bold text-evergreen dark:text-grapefruit">
                     {loading ? (
                       <span className="animate-pulse opacity-60 font-mono tracking-wider">-- min</span>
-                    ) : currentRoute.duration >= 60 ? (
-                      `${Math.floor(currentRoute.duration / 60)} hr ${Math.round(currentRoute.duration % 60)} min`
-                    ) : (
-                      `${Math.round(currentRoute.duration)} min`
-                    )}
+                    ) : formatTripTime(currentRoute)}
                   </p>
                   <p className="text-[12px] text-slate-500 dark:text-slate-400">
                     {loading ? (
@@ -804,7 +801,7 @@ export const WaypointList: React.FC<WaypointListProps> = ({
                   <p className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider font-bold">
                     {loading ? <span className="animate-pulse text-evergreen/60 dark:text-grapefruit/70">Updating...</span> : currentRoute.options?.chosenAlternative ? 'Your pick' : 'Fastest'}
                   </p>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500">via Valhalla</p>
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500" title={ETA_DISCLAIMER}>estimate · no live traffic</p>
                 </div>
               </div>
             )}
