@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { searchPlaces, batchGetStates, reverseGeocode } from '../services/search.service.js';
 import { GeocoderBusyError } from '../services/geocoder.client.js';
 import { MAX_STATE_LOOKUPS } from '../utils/route-input.js';
+import { readLanguage, readSearchArea, readZoom } from '../utils/search-input.js';
 
 export const search = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -17,7 +18,11 @@ export const search = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const results = await searchPlaces(q);
+    const results = await searchPlaces({
+      query: q.trim(),
+      bias: { area: readSearchArea(req.query.bbox), zoom: readZoom(req.query.zoom) },
+      language: readLanguage(req.query.lang ?? req.headers['accept-language']),
+    });
     res.json(results);
   } catch (error) {
     if (error instanceof GeocoderBusyError) {
