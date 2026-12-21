@@ -140,3 +140,4 @@ export const downloadTextFile = (filename: string, content: string, mimeType: st
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 };
+

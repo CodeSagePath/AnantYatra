@@ -26,3 +26,4 @@ export const isHourInWindow = (hour: number, window: HourWindow): boolean =>
 
 export const isAllowedUser = (email: string | undefined, allowed: Set<string>): boolean =>
   allowed.has('*') || allowed.has((email ?? '').trim().toLowerCase());
+
