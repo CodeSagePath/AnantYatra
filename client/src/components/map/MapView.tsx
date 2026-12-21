@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import type { Waypoint, Checkin } from '../../types';
 import { CheckinTrail } from './CheckinTrail';
+import { CoverageOverlay } from './CoverageOverlay';
 import { isPerformanceProfilingEnabled } from '../../utils/performance';
 
 const apiBaseUrl = (
@@ -235,6 +236,7 @@ export const MapView = ({ waypoints, checkins, centerLocation, startDate, isColl
           );
         })}
         {checkins && checkins.length > 0 && <CheckinTrail checkins={checkins} />}
+        <CoverageOverlay waypoints={waypoints} />
         {children}
         <MapInteractionMonitor />
         <MapUpdater waypoints={waypoints} centerLocation={centerLocation} isCollapsed={isCollapsed} leftInsetPx={leftInsetPx} />

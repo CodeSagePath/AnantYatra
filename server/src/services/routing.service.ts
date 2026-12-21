@@ -57,6 +57,7 @@ export interface RouteResult {
   snapshotId: string;
   attribution: { text: string; url: string };
   plannerRoute?: PlannerRouteAlternative;
+  provider?: 'local' | 'openrouteservice';
 }
 
 const plannerModes: Record<string, 'car' | 'motorcycle' | 'bicycle'> = {
@@ -77,7 +78,7 @@ export const toValhallaCosting = (mode: string): string | undefined => {
   return costings[mode];
 };
 
-const createPlannerRoute = (
+export const createPlannerRoute = (
   waypoints: Waypoint[],
   route: Omit<RouteResult, 'plannerRoute'>,
 ): PlannerRouteAlternative | undefined => {

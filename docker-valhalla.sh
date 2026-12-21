@@ -2,6 +2,8 @@
 # docker-valhalla.sh - Helper script for Valhalla Routing Engine
 
 CONTAINER_NAME="valhalla_routing"
+VALHALLA_DATA="${VALHALLA_DATA:-$HOME/valhalla-data/current}"
+[ -e "$VALHALLA_DATA" ] || VALHALLA_DATA="$(pwd)/custom_files"
 
 echo "======================================"
 echo "Valhalla Docker Manager"
@@ -57,7 +59,7 @@ case $option in
             --cpus=1 --memory=3g --memory-swap=3g \
             --restart unless-stopped \
             -e server_threads=1 \
-            -v "$(pwd)/custom_files:/custom_files" \
+            -v "$VALHALLA_DATA:/custom_files" \
             ghcr.io/gis-ops/docker-valhalla/valhalla:latest
     fi
     echo "Valhalla should now be accessible on http://localhost:5005"
@@ -80,7 +82,7 @@ case $option in
         --cpus=1 --memory=3g --memory-swap=3g \
         --restart unless-stopped \
         -e server_threads=1 \
-        -v "$(pwd)/custom_files:/custom_files" \
+        -v "$VALHALLA_DATA:/custom_files" \
         ghcr.io/gis-ops/docker-valhalla/valhalla:latest
     echo "Valhalla should now be accessible on http://localhost:5005"
     ;;

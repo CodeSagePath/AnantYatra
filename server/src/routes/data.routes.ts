@@ -5,5 +5,6 @@ const router = Router();
 
 router.get('/osm', getOsmDataOffer);
 router.get('/osm/karnataka/download', downloadOsmDataOffer);
+router.get('/osm/download', downloadOsmDataOffer);
 
 export default router;

@@ -115,3 +115,15 @@ export interface Checkin {
   };
 }
 
+export interface CoverageRegion {
+  code: string;
+  name: string;
+  bbox: [number, number, number, number];
+}
+
+export interface Coverage {
+  regions: CoverageRegion[];
+  snapshotId: string;
+  fallback: { enabled: boolean };
+}
+

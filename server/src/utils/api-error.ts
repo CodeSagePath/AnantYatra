@@ -3,6 +3,7 @@ import { Response } from 'express';
 /** Safe, user-facing text. The client may show it; it must never contain internals. */
 const MESSAGES: Record<string, string> = {
   invalid_route_input: 'Please add at least 2 valid stops.',
+  outside_coverage: 'A stop is outside the area we have road maps for. The shaded boxes on the map show what is covered.',
   point_not_on_road: 'One of the stops is not near a road we have map data for.',
   no_route: 'No road route was found between these stops.',
   route_too_long: 'This route is too long for the selected travel mode.',
